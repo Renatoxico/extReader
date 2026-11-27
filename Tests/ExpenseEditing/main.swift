@@ -56,6 +56,14 @@ import Foundation
         }
         require(ManualExpenseInput.amount("1.234,56") == Decimal(string: "1234.56"), "BRL grouping")
         require(ManualExpenseInput.amount(" 42,50 ") == Decimal(string: "42.50"), "BRL decimals")
+        require(ManualExpenseInput.amount("1.000.000,00") == Decimal(1_000_000), "amount accepts the backend maximum")
+        for tooBig in ["1.000.000,01", "1.000.001", "99.999.999,99"] {
+            require(ManualExpenseInput.amount(tooBig) == nil, "reject amount above maximum: \(tooBig)")
+        }
+        require(ManualExpenseInput.isValidName(String(repeating: "N", count: 120)), "name at the limit is valid")
+        require(ManualExpenseInput.isValidName("  " + String(repeating: "N", count: 120) + "  "), "name limit applies after trimming")
+        require(!ManualExpenseInput.isValidName(String(repeating: "N", count: 121)), "name above the limit is invalid")
+        require(!ManualExpenseInput.isValidName("   "), "blank name is invalid")
         require(ManualExpenseInput.date(Date(timeIntervalSince1970: 1785672000)).count == 10, "date serializes as yyyy-MM-dd")
         print("PASS: v2 decoding, duplicate IDs, category/delete/add, month filters, derived totals/calendar/merchants, failure preservation, empty report, BRL input")
     }

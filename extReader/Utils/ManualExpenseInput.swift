@@ -12,13 +12,22 @@ enum ExpenseCategories {
 
 // Strict parsing avoids accepting a partial number or silently changing an invalid amount.
 enum ManualExpenseInput {
+    // Keep in sync with the backend (ExpenseEditingService) limits.
+    static let maxNameLength = 120
+    static let maxAmount = Decimal(1_000_000)
+
+    static func isValidName(_ text: String) -> Bool {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        return !trimmed.isEmpty && trimmed.utf16.count <= maxNameLength
+    }
+
     static func amount(_ text: String) -> Decimal? {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         let pattern = #"^(?:[0-9]+|[0-9]{1,3}(?:\.[0-9]{3})+)(?:,[0-9]{1,2})?$"#
         guard text.range(of: pattern, options: .regularExpression) != nil,
               let value = Decimal(string: text.replacingOccurrences(of: ".", with: "")
                 .replacingOccurrences(of: ",", with: "."), locale: Locale(identifier: "en_US_POSIX")),
-              !value.isNaN, value > 0 else { return nil }
+              !value.isNaN, value > 0, value <= maxAmount else { return nil }
         return value
     }
 
