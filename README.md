@@ -31,7 +31,7 @@ I designed and built the native client as one surface of the wider Somai product
 - Interactive category charts, highlights, grouped expenses, and drill-down views
 - CSV export and the iOS share sheet for taking structured data elsewhere
 - A share extension for bringing documents into the processing flow
-- Explicit loading, authentication, premium-access, network, and decoding states
+- Explicit loading, authentication, network, and decoding states
 
 ## Architecture
 

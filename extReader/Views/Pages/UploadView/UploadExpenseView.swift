@@ -17,7 +17,7 @@ struct UploadExpenseView: View {
     @State private var showErrorAlert = false
     @State private var errorMessage = ""
     private let maxFileCount = 6
-    private let maxFileSizeBytes = 512 * 1024
+    private let maxFileSizeBytes = 1024 * 1024
     
     var body: some View {
         ZStack {
@@ -133,7 +133,7 @@ struct UploadExpenseView: View {
         for file in files {
             if let size = try? file.resourceValues(forKeys: [.fileSizeKey]).fileSize,
                size > maxFileSizeBytes {
-                errorMessage = "'\(file.lastPathComponent)' excede o limite de 512 KB."
+                errorMessage = "'\(file.lastPathComponent)' excede o limite de 1 MB."
                 showErrorAlert = true
                 return
             }
