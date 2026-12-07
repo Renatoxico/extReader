@@ -61,10 +61,20 @@ import Foundation
             require(ManualExpenseInput.amount(tooBig) == nil, "reject amount above maximum: \(tooBig)")
         }
         require(ManualExpenseInput.isValidName(String(repeating: "N", count: 120)), "name at the limit is valid")
-        require(ManualExpenseInput.isValidName("  " + String(repeating: "N", count: 120) + "  "), "name limit applies after trimming")
+        let paddedName = "  " + String(repeating: "N", count: 120) + "  "
+        require(ManualExpenseInput.isValidName(paddedName), "name limit applies after trimming")
         require(!ManualExpenseInput.isValidName(String(repeating: "N", count: 121)), "name above the limit is invalid")
         require(!ManualExpenseInput.isValidName("   "), "blank name is invalid")
+        require(ManualExpenseInput.clampedName(paddedName) == paddedName, "padding does not cause truncation")
+        let emojiName = String(repeating: "😀", count: 61)
+        require(!ManualExpenseInput.isValidName(emojiName), "61 emoji exceed the UTF-16 limit")
+        let clampedEmojiName = ManualExpenseInput.clampedName(emojiName)
+        require(clampedEmojiName == String(repeating: "😀", count: 60), "clamping removes one whole emoji")
+        require(clampedEmojiName.utf16.count == 120 && ManualExpenseInput.isValidName(clampedEmojiName), "clamped emoji name is valid at the UTF-16 limit")
+        let paddedPrefix = "  " + String(repeating: "N", count: 119) + " "
+        let clampedMixedName = ManualExpenseInput.clampedName(paddedPrefix + "👩‍💻  ")
+        require(clampedMixedName == paddedPrefix && ManualExpenseInput.isValidName(clampedMixedName), "clamping drops a whole joined emoji and ignores newly trailing whitespace")
         require(ManualExpenseInput.date(Date(timeIntervalSince1970: 1785672000)).count == 10, "date serializes as yyyy-MM-dd")
-        print("PASS: v2 decoding, duplicate IDs, category/delete/add, month filters, derived totals/calendar/merchants, failure preservation, empty report, BRL input")
+        print("PASS: v2 decoding, duplicate IDs, category/delete/add, month filters, derived totals/calendar/merchants, failure preservation, empty report, name validation and truncation, BRL amount validation")
     }
 }

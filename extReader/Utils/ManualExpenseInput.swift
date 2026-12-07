@@ -21,6 +21,14 @@ enum ManualExpenseInput {
         return !trimmed.isEmpty && trimmed.utf16.count <= maxNameLength
     }
 
+    static func clampedName(_ text: String) -> String {
+        var name = text
+        while name.trimmingCharacters(in: .whitespacesAndNewlines).utf16.count > maxNameLength {
+            name.removeLast()
+        }
+        return name
+    }
+
     static func amount(_ text: String) -> Decimal? {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         let pattern = #"^(?:[0-9]+|[0-9]{1,3}(?:\.[0-9]{3})+)(?:,[0-9]{1,2})?$"#

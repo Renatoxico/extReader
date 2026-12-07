@@ -129,7 +129,8 @@ struct NightAddExpenseView: View {
                     Text("DESPESA MANUAL").font(.caption.bold()).foregroundStyle(Noturno.emerald)
                     TextField("Descrição", text: $name).textInputAutocapitalization(.sentences).accessibilityLabel("Descrição")
                         .onChange(of: name) { _, newValue in
-                            if newValue.utf16.count > ManualExpenseInput.maxNameLength { name = String(newValue.prefix(ManualExpenseInput.maxNameLength)) }
+                            let clamped = ManualExpenseInput.clampedName(newValue)
+                            if clamped != newValue { name = clamped }
                         }
                     Divider()
                     HStack {
