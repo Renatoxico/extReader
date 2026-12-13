@@ -9,29 +9,39 @@ import SwiftUI
 
 struct NoFilesView: View {
     var body: some View {
-        VStack {
-            Image(systemName: "doc.text")
-                .font(.system(size: 50))
-                .foregroundColor(.gray)
-            
+        VStack(spacing: 10) {
+            Image(systemName: "doc.text.fill")
+                .font(.system(size: 30, weight: .regular))
+                .foregroundStyle(ReportStyle.brand)
+                .frame(width: 64, height: 64)
+                .background(ReportStyle.brand.opacity(0.14), in: Circle())
+
             Text("Nenhum arquivo selecionado")
                 .font(.headline)
-                .foregroundColor(.secondary)
+                .foregroundStyle(.primary)
 
-            Text("Toque para selecionar arquivos PDF")
-                .font(.caption)
-                .foregroundColor(.secondary)
+            Text("Toque para selecionar a fatura ou o extrato em PDF")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
         }
-        .padding()
-        .frame(maxWidth: .infinity, minHeight: 150)
+        .padding(.vertical, 28)
+        .padding(.horizontal, 20)
+        .frame(maxWidth: .infinity)
         .background(
-            RoundedRectangle(cornerRadius: 12)
-                .fill(Color(.systemGray6))
+            RoundedRectangle(cornerRadius: ReportStyle.cardRadius, style: .continuous)
+                .fill(ReportStyle.cardBackground)
         )
+        .overlay(
+            RoundedRectangle(cornerRadius: ReportStyle.cardRadius, style: .continuous)
+                .strokeBorder(Color.white.opacity(0.12), style: StrokeStyle(lineWidth: 1, dash: [6, 5]))
+        )
+        .contentShape(Rectangle())
     }
 }
 
 #Preview {
     NoFilesView()
+        .padding()
+        .preferredColorScheme(.dark)
 }

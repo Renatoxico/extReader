@@ -31,7 +31,7 @@ extension Color {
         case "Supermercado": return .green
         case "Outros / Transferências": return .brown
         case "Moradia / Contas": return .mint
-        default: return .secondary
+        default: return .gray
         }
     }
 }
@@ -50,7 +50,7 @@ extension String {
         case "Supermercado": return "cart.fill"
         case "Outros / Transferências": return "arrow.right.arrow.left"
         case "Moradia / Contas": return "house.fill"
-        default: return "questionmark"
+        default: return "tag"
         }
     }
 }
@@ -68,7 +68,7 @@ extension UIColor {
         case "Supermercado": return .systemGreen
         case "Outros / Transferências": return .brown
         case "Moradia / Contas": return .systemMint
-        default: return .secondaryLabel
+        default: return .systemGray
         }
     }
 }

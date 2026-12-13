@@ -21,9 +21,9 @@ struct InteractiveDonutChart: UIViewRepresentable {
 
         // Donut styling
         chart.drawHoleEnabled = true
-        chart.holeRadiusPercent = 0.55
-        chart.transparentCircleRadiusPercent = 0.60
-        chart.transparentCircleColor = UIColor.black.withAlphaComponent(0.05)
+        chart.holeRadiusPercent = 0.62
+        chart.transparentCircleRadiusPercent = 0.66
+        chart.transparentCircleColor = UIColor.black.withAlphaComponent(0.15)
         chart.holeColor = .clear
         chart.backgroundColor = .clear
 
@@ -45,6 +45,13 @@ struct InteractiveDonutChart: UIViewRepresentable {
     }
 
     func updateUIView(_ uiView: PieChartView, context: Context) {
+        context.coordinator.parent = self
+
+        // Only rebuild (and animate) when the data really changed; a tap on a
+        // slice also triggers an update and must not reset the highlight.
+        guard context.coordinator.renderedCategories != categories else { return }
+        context.coordinator.renderedCategories = categories
+
         let entries = categories.map {
             PieChartDataEntry(value: $0.value, label: $0.category)
         }
@@ -53,16 +60,18 @@ struct InteractiveDonutChart: UIViewRepresentable {
         set.colors = categories.map { UIColor.forCategory($0.category) }
 
         // Slice styling
-        set.sliceSpace = 5
-        set.selectionShift = 10
+        set.sliceSpace = 3
+        set.selectionShift = 8
         set.drawValuesEnabled = true
-        set.valueTextColor = UIColor.label.withAlphaComponent(0.8)
-        set.valueFont = .systemFont(ofSize: 11, weight: .semibold)
+        set.valueTextColor = .white
+        set.valueFont = .systemFont(ofSize: 11, weight: .bold)
         set.valueFormatter = PercentFormatter()
 
         let data = PieChartData(dataSet: set)
         uiView.data = data
-        uiView.animate(xAxisDuration: 0.4, yAxisDuration: 0.6, easingOption: .easeOutBack)
+        uiView.highlightValues(nil)
+        uiView.setCenterText(total: totalExpenses)
+        uiView.animate(xAxisDuration: 0.4, yAxisDuration: 0.6, easingOption: .easeOutCubic)
     }
 
     func makeCoordinator() -> Coordinator {
@@ -71,6 +80,7 @@ struct InteractiveDonutChart: UIViewRepresentable {
 
     class Coordinator: NSObject, ChartViewDelegate {
         var parent: InteractiveDonutChart
+        var renderedCategories: [TotalByCategory]? = nil
 
         init(_ parent: InteractiveDonutChart) {
             self.parent = parent
@@ -88,26 +98,29 @@ struct InteractiveDonutChart: UIViewRepresentable {
                 let pct = cat.value / parent.totalExpenses * 100
                 let text = NSMutableAttributedString()
                 text.append(NSAttributedString(
-                    string: "\(label)\n",
+                    string: "\(label.categoryShortName)\n",
                     attributes: [
                         .font: UIFont.systemFont(ofSize: 13, weight: .semibold),
-                        .foregroundColor: UIColor.label
+                        .foregroundColor: UIColor.secondaryLabel
                     ]
                 ))
                 text.append(NSAttributedString(
                     string: cat.value.brl + "\n",
                     attributes: [
-                        .font: UIFont.systemFont(ofSize: 17, weight: .bold),
-                        .foregroundColor: UIColor.forCategory(label)
+                        .font: UIFont.roundedBold(ofSize: 20),
+                        .foregroundColor: UIColor.label
                     ]
                 ))
                 text.append(NSAttributedString(
-                    string: String(format: "%.1f%%", pct),
+                    string: String(format: "%.0f%% do total", pct),
                     attributes: [
-                        .font: UIFont.systemFont(ofSize: 12, weight: .medium),
-                        .foregroundColor: UIColor.secondaryLabel
+                        .font: UIFont.systemFont(ofSize: 12, weight: .semibold),
+                        .foregroundColor: UIColor.forCategory(label)
                     ]
                 ))
+                let paragraph = NSMutableParagraphStyle()
+                paragraph.alignment = .center
+                text.addAttribute(.paragraphStyle, value: paragraph, range: NSRange(location: 0, length: text.length))
                 chart.centerAttributedText = text
             }
         }
@@ -122,7 +135,7 @@ struct InteractiveDonutChart: UIViewRepresentable {
 
     class PercentFormatter: ValueFormatter {
         func stringForValue(_ value: Double, entry: ChartDataEntry, dataSetIndex: Int, viewPortHandler: ViewPortHandler?) -> String {
-            return value >= 3 ? String(format: "%.0f%%", value) : ""
+            return value >= 5 ? String(format: "%.0f%%", value) : ""
         }
     }
 }
@@ -132,20 +145,32 @@ extension PieChartView {
     func setCenterText(total: Double) {
         let text = NSMutableAttributedString()
         text.append(NSAttributedString(
-            string: "Total\n",
+            string: "Total gasto\n",
             attributes: [
-                .font: UIFont.systemFont(ofSize: 13, weight: .regular),
+                .font: UIFont.systemFont(ofSize: 13, weight: .medium),
                 .foregroundColor: UIColor.secondaryLabel
             ]
         ))
         text.append(NSAttributedString(
             string: total.brl,
             attributes: [
-                .font: UIFont.systemFont(ofSize: 17, weight: .bold),
-                .foregroundColor: UIColor.systemGreen
+                .font: UIFont.roundedBold(ofSize: 22),
+                .foregroundColor: UIColor.label
             ]
         ))
+        let paragraph = NSMutableParagraphStyle()
+        paragraph.alignment = .center
+        text.addAttribute(.paragraphStyle, value: paragraph, range: NSRange(location: 0, length: text.length))
         self.centerAttributedText = text
+    }
+}
+
+extension UIFont {
+    /// Rounded bold with tabular digits, matching the SwiftUI money style.
+    static func roundedBold(ofSize size: CGFloat) -> UIFont {
+        let base = UIFont.monospacedDigitSystemFont(ofSize: size, weight: .bold)
+        guard let descriptor = base.fontDescriptor.withDesign(.rounded) else { return base }
+        return UIFont(descriptor: descriptor, size: size)
     }
 }
 
@@ -156,90 +181,88 @@ struct CategoryChartViewDG: View {
 
     @State private var selectedCategory: TotalByCategory?
 
-    let columns = [
-        GridItem(.flexible()),
-        GridItem(.flexible())
+    private let columns = [
+        GridItem(.flexible(), spacing: 10),
+        GridItem(.flexible(), spacing: 10)
     ]
 
     var body: some View {
         let categories = report.ExpensesByCategory.sorted(by: { $0.value > $1.value })
         let totalExpenses = report.AllExpenses.reduce(0) { $0 + $1.value }
+        let count = report.AllExpenses.count
 
-        VStack(spacing: 16) {
-            // Header
-            VStack(spacing: 4) {
-                HStack(spacing: 8) {
-                    Image(systemName: "chart.pie.fill")
-                        .font(.title3)
-                        .foregroundColor(.secondary)
-                    Text("Despesas por Categoria")
-                        .font(.title3.bold())
-                        .foregroundColor(.primary)
-                }
-                Text("Resumo das categorias neste período")
-                    .font(.subheadline)
-                    .foregroundColor(.secondary)
-            }
-            .padding(.horizontal, 4)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                ReportSectionHeader(
+                    title: "Despesas por Categoria",
+                    subtitle: "\(count) \(count == 1 ? "despesa" : "despesas") em \(categories.count) \(categories.count == 1 ? "categoria" : "categorias")"
+                )
 
-            // Interactive Donut Chart
-            InteractiveDonutChart(
-                categories: categories,
-                totalExpenses: totalExpenses,
-                selectedCategory: $selectedCategory
-            )
-            .frame(height: 350)
+                // Interactive Donut Chart
+                InteractiveDonutChart(
+                    categories: categories,
+                    totalExpenses: totalExpenses,
+                    selectedCategory: $selectedCategory
+                )
+                .frame(height: 300)
+                .frame(maxWidth: .infinity)
 
-            // Legend
-            LazyVGrid(columns: columns, alignment: .leading, spacing: 10) {
-                ForEach(categories, id: \.category) { item in
-                    let categoryExpenses = report.AllExpenses.filter { $0.category == item.category }
-                    let totalByCategory = report.ExpensesByCategory.first(where: { $0.category == item.category })?.value ?? 0.0
-                    let isSelected = selectedCategory?.category == item.category
-                    NavigationLink {
-                        CategoryListView(category: item.category, expenses: categoryExpenses, total: totalByCategory)
-                    } label: {
-                        HStack(spacing: 8) {
-                            ZStack {
-                                Circle()
-                                    .fill(Color.forCategory(item.category).opacity(0.2))
-                                    .frame(width: 30, height: 30)
-                                Image(systemName: String.iconName(forCategory: item.category))
-                                    .font(.system(size: 13))
-                                    .foregroundColor(Color.forCategory(item.category))
+                // Legend
+                LazyVGrid(columns: columns, alignment: .leading, spacing: 10) {
+                    ForEach(categories, id: \.category) { item in
+                        let categoryExpenses = report.AllExpenses.filter { ($0.category ?? "") == item.category }
+                        let isSelected = selectedCategory?.category == item.category
+                        let share = totalExpenses > 0 ? item.value / totalExpenses : 0
+                        NavigationLink {
+                            CategoryListView(category: item.category.categoryDisplayName, expenses: categoryExpenses, total: item.value)
+                        } label: {
+                            HStack(spacing: 10) {
+                                CategoryIcon(category: item.category, size: 32)
+                                VStack(alignment: .leading, spacing: 1) {
+                                    Text(item.category.categoryShortName)
+                                        .font(.subheadline.weight(.semibold))
+                                        .foregroundStyle(.primary)
+                                        .lineLimit(1)
+                                        .minimumScaleFactor(0.8)
+                                    Text(item.value.brl)
+                                        .font(.caption)
+                                        .monospacedDigit()
+                                        .foregroundStyle(.secondary)
+                                        .lineLimit(1)
+                                        .minimumScaleFactor(0.8)
+                                }
+                                Spacer(minLength: 0)
+                                Text(share.formatted(.percent.precision(.fractionLength(0))))
+                                    .font(.caption.weight(.semibold))
+                                    .monospacedDigit()
+                                    .foregroundStyle(Color.forCategory(item.category))
+                                    .fixedSize()
                             }
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(item.category)
-                                    .font(.footnote.weight(.medium))
-                                    .foregroundColor(.primary)
-                                    .lineLimit(1)
-                                    .truncationMode(.tail)
-                                Text(item.value.brl)
-                                    .font(.caption2)
-                                    .foregroundColor(.secondary)
-                            }
-                            Spacer()
-                            Image(systemName: "chevron.right")
-                                .font(.caption2.weight(.semibold))
-                                .foregroundColor(Color(.tertiaryLabel))
+                            .padding(.vertical, 10)
+                            .padding(.horizontal, 10)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .background(
+                                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                    .fill(isSelected
+                                          ? Color.forCategory(item.category).opacity(0.16)
+                                          : ReportStyle.cardBackground)
+                            )
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                    .strokeBorder(isSelected ? Color.forCategory(item.category).opacity(0.5) : .clear, lineWidth: 1)
+                            )
+                            .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                         }
-                        .padding(.vertical, 8)
-                        .padding(.horizontal, 10)
-                        .background(
-                            RoundedRectangle(cornerRadius: 10)
-                                .fill(isSelected
-                                      ? Color.forCategory(item.category).opacity(0.12)
-                                      : Color(.quaternarySystemFill))
-                        )
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("\(item.category.categoryDisplayName), \(item.value.brl)")
                     }
-                    .buttonStyle(.plain)
                 }
             }
-            .padding(.horizontal, 4)
+            .padding(.horizontal, ReportStyle.screenPadding)
+            .padding(.top, 16)
+            // Room for the page dots of the report TabView.
+            .padding(.bottom, 48)
         }
-        .padding(.horizontal)
-        .padding(.top)
-        .padding(.bottom)
     }
 }
 

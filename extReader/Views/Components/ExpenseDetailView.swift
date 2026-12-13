@@ -23,14 +23,9 @@ struct ExpenseDetailView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 20) {
-                let iconName: String = .iconName(forCategory:expense.category ?? "Outros / Transferências")
-                let catColor: Color = Color.forCategory(expense.category ?? "Outros / Transferências")
                 // Icon + Category
-                Image(systemName: iconName)
-                    .font(.system(size: 60))
-                    .foregroundColor(catColor)
-                    .padding(.top, 20)
-                    .shadow(color: catColor.opacity(0.25), radius: 8, y: 3)
+                CategoryIcon(category: expense.category ?? "", size: 72)
+                    .padding(.top, 12)
                 
                 VStack(alignment: .leading, spacing: 12) {
                     
@@ -49,7 +44,7 @@ struct ExpenseDetailView: View {
                         Text("Categoria")
                             .font(.caption)
                             .foregroundColor(.secondary)
-                        Text(expense.category ?? "Sem categoria")
+                        Text((expense.category ?? "").categoryDisplayName)
                             .font(.body)
                     }
                     
@@ -62,14 +57,14 @@ struct ExpenseDetailView: View {
                                 .font(.caption)
                                 .foregroundColor(.secondary)
                             Text(expense.value.brl)
-                                .font(.title3)
-                                .fontWeight(.bold)
-                                .foregroundColor(.green)
+                                .font(.system(.title2, design: .rounded).weight(.bold))
+                                .monospacedDigit()
+                                .foregroundStyle(.primary)
                         }
                         
                         Spacer()
                         
-                        VStack(alignment: .leading, spacing: 4) {
+                        VStack(alignment: .trailing, spacing: 4) {
                             Text("Data")
                                 .font(.caption)
                                 .foregroundColor(.secondary)
@@ -78,14 +73,12 @@ struct ExpenseDetailView: View {
                         }
                     }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .padding()
             }
             .padding()
-            .background(
-                RoundedRectangle(cornerRadius: 16)
-                    .fill(Color(.secondarySystemBackground))
-                    .shadow(color: .black.opacity(0.1), radius: 5, x: 0, y: 3)
-            )
+            .frame(maxWidth: .infinity)
+            .reportCard()
             // Change category / delete (expense editing).
             .modifier(NightExpenseActions(detail: detail, showButtons: true))
         }

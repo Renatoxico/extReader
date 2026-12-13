@@ -19,102 +19,112 @@ struct UploadExpenseView: View {
     private let maxFileCount = 6
     private let maxFileSizeBytes = 1024 * 1024
     
+    private var hasFiles: Bool { !fileSelector.selectedFiles.isEmpty }
+    private var reachedLimit: Bool { fileSelector.selectedFiles.count >= maxFileCount }
+
     var body: some View {
         ZStack {
             BackgroundView()
-            VStack(spacing: 20) {
-                HStack {
+            ScrollView {
+                VStack(spacing: 24) {
                     Image("logo")
                         .resizable()
                         .aspectRatio(contentMode: .fit)
-                        .frame(maxWidth: 240)
+                        .frame(maxWidth: 220)
+                        .padding(.top, 24)
                         .accessibilityLabel("Somai")
-                }
-                Spacer()
-                // Header
-                Text("Comprovantes de Despesa")
-                    .font(.title2)
-                    .fontWeight(.semibold)
-                
-                // Selected Files List
-                if (!$fileSelector.selectedFiles.isEmpty){
-                    SelectedFilesView(selectedFiles: $fileSelector.selectedFiles)
-                }
-                else{
-                    NoFilesView()
-                        .onTapGesture {
-                            showingDocumentPicker = true
-                        }
-                }
-                
-                // Pick Files Button
-                HStack{
-                    Button(action: {showingDocumentPicker = true})
-                    {
-                        HStack {
-                            Image(systemName: "plus.circle.fill")
-                            Text("Escolha arquivos")
-                        }
-                        .font(.headline)
-                        .foregroundColor(.white)
-                        .padding()
-                        .background(
-                            RoundedRectangle(cornerRadius: 10)
-                                .fill($fileSelector.selectedFiles.count >= maxFileCount ? Color.gray : Color(red: 15/255, green: 25/255, blue: 20/255))
-                        )
+
+                    VStack(spacing: 6) {
+                        Text("Comprovantes de Despesa")
+                            .font(.title2.weight(.bold))
+                            .multilineTextAlignment(.center)
+                        Text("Envie a fatura ou o extrato em PDF e veja para onde foi seu dinheiro.")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                            .multilineTextAlignment(.center)
                     }
-                    .disabled($fileSelector.selectedFiles.count >= maxFileCount)
-                    if $fileSelector.selectedFiles.count > 0 {
-                        Button(action: {
-                            Task {
-                                await sendFiles(files: fileSelector.selectedFiles) { invalid in
-                                    invalidFileName = invalid.lastPathComponent
-                                    showAlert = true
+
+                    // Selected Files List
+                    if hasFiles {
+                        SelectedFilesView(selectedFiles: $fileSelector.selectedFiles)
+                    } else {
+                        NoFilesView()
+                            .onTapGesture {
+                                showingDocumentPicker = true
+                            }
+                            .accessibilityAddTraits(.isButton)
+                    }
+
+                    // Actions
+                    VStack(spacing: 10) {
+                        if hasFiles {
+                            Button {
+                                Task {
+                                    await sendFiles(files: fileSelector.selectedFiles) { invalid in
+                                        invalidFileName = invalid.lastPathComponent
+                                        showAlert = true
+                                    }
                                 }
+                            } label: {
+                                Label("Analisar", systemImage: "sparkles")
+                                    .frame(maxWidth: .infinity)
                             }
-                        })
-                        {
-                            HStack {
-                                Image(systemName: "paperplane.fill")
-                                Text("Analisar")
-                            }
-                            .font(.headline)
-                            .foregroundColor(.white)
-                            .padding()
-                            .background(
-                                RoundedRectangle(cornerRadius: 10)
-                                    .fill($fileSelector.selectedFiles.count >= maxFileCount ? Color.gray : Color(red: 15/255, green: 25/255, blue: 20/255))
-                            )
+                            .buttonStyle(UploadButtonStyle(prominent: true))
+                            .disabled(isLoading)
                         }
-                        .disabled(isLoading)
+
+                        Button {
+                            showingDocumentPicker = true
+                        } label: {
+                            Label(hasFiles ? "Adicionar arquivos" : "Escolha arquivos", systemImage: "plus")
+                                .frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(UploadButtonStyle(prominent: !hasFiles))
+                        .disabled(reachedLimit || isLoading)
+
+                        if reachedLimit {
+                            Text("Máximo de \(maxFileCount) arquivos por envio.")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
                     }
+                    .alert("Arquivo Inválido", isPresented: $showAlert) {
+                        Button("OK", role: .cancel) {}
+                    } message: {
+                        Text("'\(invalidFileName)' não é um PDF. Apenas arquivos PDF são permitidos.")
+                    }
+
+                    Label("Lemos só o arquivo. Nada de conexão com o seu banco.", systemImage: "lock.fill")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
                 }
-                .alert("Arquivo Inválido", isPresented: $showAlert) {
-                    Button("OK", role: .cancel) {}
-                } message: {
-                    Text("'\(invalidFileName)' não é um PDF. Apenas arquivos PDF são permitidos.")
-                }
-                
-                Label("Lemos só o arquivo. Nada de conexão com o seu banco.", systemImage: "lock")
-                    .font(.caption).foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-                Spacer()
+                .padding(.horizontal, 20)
+                .padding(.bottom, 24)
+                .frame(maxWidth: 520)
+                .frame(maxWidth: .infinity)
             }
-            .padding()
+            .scrollBounceBehavior(.basedOnSize)
             .sheet(isPresented: $showingDocumentPicker) {
                 DocumentPicker(
                     selectedFiles: $fileSelector.selectedFiles,
                     maxFileCount: maxFileCount
                 )
             }
+
             if isLoading {
-            Color.black.opacity(0.4) // dim background
-            .ignoresSafeArea()
-            ProgressView("Carregando...")
-                .padding()
-                .cornerRadius(10)
+                Color.black.opacity(0.5)
+                    .ignoresSafeArea()
+                VStack(spacing: 12) {
+                    ProgressView()
+                        .controlSize(.large)
+                        .tint(.white)
+                    Text("Analisando…")
+                        .font(.subheadline.weight(.medium))
+                }
+                .padding(24)
+                .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
             }
-            Spacer()
         }
         .alert("Erro", isPresented: $showErrorAlert) {
             Button("OK", role: .cancel) {}
@@ -122,7 +132,7 @@ struct UploadExpenseView: View {
             Text(errorMessage)
         }
     }
-    
+
     func sendFiles(files: [URL], onInvalid: (_ invalidFile: URL) -> Void) async {
         for file in files {
             if file.pathExtension.lowercased() != "pdf" {
@@ -193,3 +203,22 @@ struct DocumentPicker: UIViewControllerRepresentable {
     }
 }
 
+/// Full-width button for the upload screen: filled brand green when prominent, quiet otherwise.
+struct UploadButtonStyle: ButtonStyle {
+    var prominent: Bool
+    @Environment(\.isEnabled) private var isEnabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.headline)
+            .foregroundStyle(prominent ? Color.black : Color.primary)
+            .padding(.vertical, 15)
+            .background(
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .fill(prominent ? ReportStyle.brand : ReportStyle.chipBackground)
+            )
+            .opacity(isEnabled ? (configuration.isPressed ? 0.8 : 1) : 0.4)
+            .scaleEffect(configuration.isPressed ? 0.98 : 1)
+            .animation(.snappy(duration: 0.15), value: configuration.isPressed)
+    }
+}

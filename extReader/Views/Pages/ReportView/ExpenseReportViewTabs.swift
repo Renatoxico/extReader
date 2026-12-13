@@ -39,43 +39,61 @@ struct ExpenseReportViewTabs: View {
         let showWarning = !warningSignature.isEmpty && dismissedWarningSignature != warningSignature
         ZStack {
             BackgroundView()
-            if(showWarning){
-                HStack(spacing: 12) {
-                    Text("Despesas não categorizadas totalmente!")
-                        .font(.system(size: 16, weight: .semibold))
-                        .foregroundColor(.white)
-                    Spacer()
-                    Button {
-                        dismissedWarningSignature = warningSignature
-                    } label: {
-                        Image(systemName: "xmark.circle.fill")
-                            .font(.system(size: 18, weight: .semibold))
-                            .foregroundColor(.white)
-                    }
-                    .accessibilityLabel("Dispensar aviso")
-                }
-                .padding()
-                .frame(maxWidth: .infinity)
-                .background(Color.yellow.opacity(0.5))
-                .cornerRadius(0)
-                .shadow(radius: 4)
-                .transition(.move(edge: .top).combined(with: .opacity))
-                .zIndex(1)
+            VStack(spacing: 0) {
+                if showWarning {
+                    HStack(spacing: 10) {
+                        Image(systemName: "exclamationmark.triangle.fill")
+                            .foregroundStyle(.orange)
+                        Text("Algumas despesas estão sem categoria.")
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(.primary)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Spacer(minLength: 8)
+                        Button {
+                            withAnimation(.snappy) {
+                                dismissedWarningSignature = warningSignature
+                            }
+                        } label: {
+                            Image(systemName: "xmark")
+                                .font(.footnote.weight(.bold))
+                                .foregroundStyle(.secondary)
+                                .frame(width: 28, height: 28)
+                                .background(ReportStyle.chipBackground, in: Circle())
                         }
-            TabView {
-                CategoryChartViewDG(report: report)
-
-                if((busiestDay != nil) && (expensiveDay != nil) && (recurringExpense != nil))
-                {
-                    ExpenseDashboardView(report: report)
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Dispensar aviso")
+                    }
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 10)
+                    .background(
+                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            .fill(Color.orange.opacity(0.14))
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            .strokeBorder(Color.orange.opacity(0.3), lineWidth: 1)
+                    )
+                    .padding(.horizontal, ReportStyle.screenPadding)
+                    .padding(.top, 8)
+                    .transition(.move(edge: .top).combined(with: .opacity))
                 }
 
-                ExpensesView(groupedList: report.SmartGroupExpenselist, allExpenses: report.AllExpenses)
+                TabView {
+                    CategoryChartViewDG(report: report)
+
+                    if((busiestDay != nil) && (expensiveDay != nil) && (recurringExpense != nil))
+                    {
+                        ExpenseDashboardView(report: report)
+                    }
+
+                    ExpensesView(groupedList: report.SmartGroupExpenselist, allExpenses: report.AllExpenses)
+                }
+                .tabViewStyle(.page)
+                .indexViewStyle(.page(backgroundDisplayMode: .always))
+                .frame(maxWidth: .infinity)
             }
-            .tabViewStyle(.page)
-            .indexViewStyle(.page)
-            .frame(maxWidth: .infinity)
         }
+        .navigationBarTitleDisplayMode(.inline)
         .overlay(alignment: .bottom) {
             if state.isSaving {
                 ProgressView("Salvando…")

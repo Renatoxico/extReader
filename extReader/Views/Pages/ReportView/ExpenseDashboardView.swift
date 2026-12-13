@@ -10,8 +10,8 @@ import SwiftUI
 struct ExpenseDashboardView: View {
     let report: ExpenseResponse
     let columns = [
-        GridItem(.flexible(), spacing: 16),
-        GridItem(.flexible(), spacing: 16)
+        GridItem(.flexible(), spacing: 12),
+        GridItem(.flexible(), spacing: 12)
     ]
 
     private var busyDay: NotableDay? {
@@ -45,68 +45,59 @@ struct ExpenseDashboardView: View {
         let busyDayExpenses = report.AllExpenses.filter { $0.date == busyDay.date }
         let expensiveDayExpenses = report.AllExpenses.filter { $0.date == expensiveDay.date }
 
-        return AnyView(VStack(alignment: .leading, spacing: 20) {
+        return AnyView(ScrollView {
+            VStack(alignment: .leading, spacing: 24) {
+                VStack(alignment: .leading, spacing: 12) {
+                    ReportSectionHeader(title: "Destaques do Extrato")
 
-            // Título reforçado
-            Text("Destaques do Extrato")
-                .font(.title3.bold())
-                .foregroundColor(.primary)
-                .padding(.horizontal, 4)
+                    LazyVGrid(columns: columns, spacing: 12) {
+                        NavigationLink(destination: ExpenseDetailView(expense: biggestExpense)) {
+                            StatCard(
+                                title: "Maior Compra",
+                                mainValue: biggestExpense.value.brl,
+                                subValue: biggestExpense.expenseName,
+                                icon: "crown.fill",
+                                accentColor: .orange
+                            )
+                        }
+                        NavigationLink(destination: CategoryListView(category: "Compra Mais Recorrente", expenses: comprasRecorrentes, total: commonExpense.total)) {
+                            StatCard(
+                                title: "Compra Mais Recorrente",
+                                mainValue: commonExpense.expenseName,
+                                subValue: commonExpense.instances == 1 ? "1 compra" : "\(commonExpense.instances) compras",
+                                icon: "arrow.triangle.2.circlepath",
+                                accentColor: .blue
+                            )
+                        }
+                        NavigationLink(destination: CategoryListView(category: "Dia Mais Movimentado", expenses: busyDayExpenses, total: busyDay.total)) {
+                            StatCard(
+                                title: "Dia Mais Movimentado",
+                                mainValue: busyDay.date,
+                                subValue: busyDay.transactions == 1 ? "1 transação" : "\(busyDay.transactions) transações",
+                                icon: "calendar.badge.clock",
+                                accentColor: .purple
+                            )
+                        }
+                        NavigationLink(destination: CategoryListView(category: "Dia Mais Caro", expenses: expensiveDayExpenses, total: expensiveDay.total)) {
+                            StatCard(
+                                title: "Dia Mais Caro",
+                                mainValue: expensiveDay.date,
+                                subValue: expensiveDay.total.brl,
+                                icon: "chart.bar.fill",
+                                accentColor: .pink
+                            )
+                        }
+                    }
+                    .buttonStyle(.plain)
+                }
 
-            // Grid
-            LazyVGrid(columns: columns, spacing: 20) {
-                NavigationLink(destination: ExpenseDetailView(expense: biggestExpense)) {
-                    StatCard(
-                        title: "Maior Compra",
-                        mainValue: biggestExpense.value.brl,
-                        subValue: biggestExpense.expenseName,
-                        icon: "crown.fill",
-                        accentColor: .orange
-                    )
-                }
-                NavigationLink(destination: CategoryListView(category: "Compra Mais Recorrente", expenses: comprasRecorrentes, total: commonExpense.total)) {
-                    StatCard(
-                        title: "Compra Mais Recorrente",
-                        mainValue: commonExpense.expenseName,
-                        subValue: commonExpense.instances.description + "x",
-                        icon: "arrow.triangle.2.circlepath",
-                        accentColor: .blue
-                    )
-                }
-                NavigationLink(destination: CategoryListView(category: "Dia mais Movimentado", expenses: busyDayExpenses, total: busyDay.total)) {
-                    StatCard(
-                        title: "Dia Mais Movimentado",
-                        mainValue: busyDay.date,
-                        subValue: busyDay.transactions.description + " Transações",
-                        icon: "calendar.badge.clock",
-                        accentColor: .purple
-                    )
-                }
-                NavigationLink(destination: CategoryListView(category: "Dia mais Caro", expenses: expensiveDayExpenses, total: expensiveDay.total)) {
-                    StatCard(
-                        title: "Dia Mais Caro",
-                        mainValue: expensiveDay.date,
-                        subValue: expensiveDay.total.brl,
-                        icon: "chart.bar.fill",
-                        accentColor: .pink
-                    )
-                }
+                TopExpensesView(groupedList: topExpenses, allExpenses: report.AllExpenses)
             }
-            .padding(.horizontal, 4)
-
-            // Separador suave
-            Divider()
-                .padding(.horizontal, 4)
-                .padding(.top, 4)
-
-            // Top Expenses
-            TopExpensesView(groupedList: topExpenses, allExpenses: report.AllExpenses)
-                .padding(.top, 4)
-        }
-        .padding(.top, 24)
-        .padding(.bottom, 20)
-        .padding(.horizontal, 8)
-        )
+            .padding(.horizontal, ReportStyle.screenPadding)
+            .padding(.top, 16)
+            // Room for the page dots of the report TabView.
+            .padding(.bottom, 48)
+        })
     }
 
 }

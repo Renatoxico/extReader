@@ -7,52 +7,46 @@
 
 import SwiftUI
 
+/// One single expense row: icon, name and date on the left, value on the right.
 struct ExpenseListItemView: View {
     let expense: DetailedExpense
-    
+
     var body: some View {
-        let iconName: String = .iconName(forCategory:expense.category ?? "Outros / Transferências")
-        let catColor: Color = Color.forCategory(expense.category ?? "Outros / Transferências")
+        let category = expense.category ?? ""
         HStack(spacing: 12) {
-            Image(systemName: iconName)
-                .foregroundColor(catColor)
-                .font(.title2)
-                .frame(width: 36, height: 36)
-                .background(
-                    Circle()
-                        .fill(catColor.opacity(0.15))
-                )
+            CategoryIcon(category: category)
 
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: 2) {
                 Text(expense.expenseName)
-                    .font(.body)
-                    .fontWeight(.medium)
+                    .font(.body.weight(.medium))
+                    .foregroundStyle(.primary)
                     .lineLimit(1)
-                    .foregroundColor(.primary)
-
-                HStack {
-                    Text(expense.value.brl)
-                        .font(.subheadline)
-                        .foregroundColor(.green)
-                    Spacer()
-                    Text(expense.date)
-                        .font(.caption)
-                        .foregroundColor(.secondary)
-                }
+                Text("\(expense.date) · \(category.categoryShortName)")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
             }
-        }
-        .padding(.vertical, 8)
-        .padding(.horizontal)
-        //.background(Color(.systemBackground))
-        //.overlay(
-        //    Divider()
-        //        .offset(y: 20),
-        //    alignment: .bottom
-        //)
-    }
 
+            Spacer(minLength: 8)
+
+            Text(expense.value.brl)
+                .moneyStyle()
+                .layoutPriority(1)
+
+            Image(systemName: "chevron.right")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(.tertiary)
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 12)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+    }
 }
 
 #Preview {
     ExpenseListItemView(expense: .mock)
+        .reportCard()
+        .padding()
+        .preferredColorScheme(.dark)
 }

@@ -12,67 +12,59 @@ struct StatCard: View {
     let subValue: String
     let icon: String
     let accentColor: Color
-    
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            // Icon Header
-            HStack {
-                ZStack {
-                    Circle()
-                        .fill(accentColor.opacity(0.15))
-                        .frame(width: 36, height: 36)
-                    
-                    Image(systemName: icon)
-                        .font(.system(size: 16, weight: .semibold))
-                        .foregroundColor(accentColor)
-                }
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .top) {
+                Image(systemName: icon)
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(accentColor)
+                    .frame(width: 34, height: 34)
+                    .background(accentColor.opacity(0.16), in: Circle())
                 Spacer()
-                
-                // Tiny arrow to indicate tappability
                 Image(systemName: "chevron.right")
-                    .font(.caption2)
-                    .foregroundColor(accentColor)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.tertiary)
             }
-            .padding(.bottom,5)
-            
-            //Spacer()
-            
-            // Content
-            VStack(alignment: .leading, spacing: 4) {
-                Text(title)
-                    .font(.caption)
-                    .fontWeight(.medium)
-                    .foregroundColor(.secondary)
-                
-                Text(mainValue)
-                    .font(.system(.title3, design: .rounded))
-                    .fontWeight(.bold)
-                    .foregroundColor(.primary)
-                    // Allow text to shrink slightly if card is small
-                    .minimumScaleFactor(0.8)
-                    .lineLimit(1)
-                
-                Text(subValue)
-                    .font(.caption2)
-                    .foregroundColor(.secondary)
-                    .lineLimit(1)
-            }
+
+            Spacer(minLength: 12)
+
+            Text(title)
+                .font(.caption.weight(.medium))
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.85)
+
+            Text(mainValue)
+                .font(.system(.title3, design: .rounded).weight(.bold))
+                .monospacedDigit()
+                .foregroundStyle(.primary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                .padding(.top, 2)
+
+            Text(subValue)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .padding(.top, 1)
         }
-        .padding(16)
-        .frame(height: 150) // Fixed height for uniformity
-        .background(Color(.secondarySystemGroupedBackground)) // Pure white in light mode, dark gray in dark
-        .cornerRadius(20)
-        // Subtle shadow for "Pop"
-        .shadow(color: Color.black.opacity(0.05), radius: 8, x: 0, y: 4)
+        .padding(14)
+        .frame(maxWidth: .infinity, minHeight: 140, alignment: .topLeading)
+        .background(ReportStyle.cardBackground, in: RoundedRectangle(cornerRadius: ReportStyle.cardRadius, style: .continuous))
+        .contentShape(RoundedRectangle(cornerRadius: ReportStyle.cardRadius, style: .continuous))
+        .accessibilityElement(children: .combine)
     }
 }
 
 #Preview {
     StatCard(
-        title: "Biggest Purchase",
-        mainValue: "$2,499",
+        title: "Maior Compra",
+        mainValue: "R$ 2.499,00",
         subValue: "Apple Store",
         icon: "crown.fill",
         accentColor: .orange
     )
+    .frame(width: 180)
+    .preferredColorScheme(.dark)
 }

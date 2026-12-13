@@ -10,43 +10,41 @@ import SwiftUI
 struct TopExpensesView: View {
     let groupedList: [GroupedExpense]
     let allExpenses: [DetailedExpense]
-    
-    var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("Maiores Despesas")
-                .font(.title3.bold())
-                .foregroundColor(.primary)
-                .padding(.horizontal, 4)
-                .padding(.bottom, 10)
 
-            VStack(spacing: 0) {
-                ForEach(groupedList) { expense in
-                    let expenses = allExpenses.filter { $0.expenseName == expense.expenseName }
-                    
-                    NavigationLink {
-                        if expense.instances == 1, let single = expenses.first {
-                            ExpenseDetailView(expense: single)
-                        } else {
-                            CategoryListView(category: expense.expenseName, expenses: expenses, total: expense.total)
-                        }
-                    } label: {
-                        GroupedExpenseCard(expense: expense)
-                            .padding()
-                    }
-                    .foregroundColor(.primary)
-                }
-                .background(Color(.secondarySystemBackground))
-                .clipShape(RoundedRectangle(cornerRadius: 14))
-                .padding(.bottom)
-            }
-            .background(
-                RoundedRectangle(cornerRadius: 16)
-                    .fill(Color(.secondarySystemBackground))
-                    .shadow(color: .black.opacity(0.1), radius: 5, x: 0, y: 3)
-                    //.padding(.horizontal,8)
-            )
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            ReportSectionHeader(title: "Maiores Despesas")
+            GroupedExpenseRows(groupedList: groupedList, allExpenses: allExpenses)
         }
-        .padding(.horizontal,8)
+    }
+}
+
+/// Grouped expenses inside one card, separated by inset dividers.
+struct GroupedExpenseRows: View {
+    let groupedList: [GroupedExpense]
+    let allExpenses: [DetailedExpense]
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ForEach(Array(groupedList.enumerated()), id: \.element.id) { index, expense in
+                let expenses = allExpenses.filter { $0.expenseName == expense.expenseName }
+                NavigationLink {
+                    if expense.instances == 1, let single = expenses.first {
+                        ExpenseDetailView(expense: single)
+                    } else {
+                        CategoryListView(category: expense.expenseName, expenses: expenses, total: expense.total)
+                    }
+                } label: {
+                    GroupedExpenseListItemView(expense: expense)
+                }
+                .buttonStyle(.plain)
+
+                if index < groupedList.count - 1 {
+                    Divider().padding(.leading, 14 + ReportStyle.iconSize + 12)
+                }
+            }
+        }
+        .reportCard()
     }
 }
 
