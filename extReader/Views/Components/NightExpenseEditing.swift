@@ -128,17 +128,21 @@ struct NightAddExpenseView: View {
                 VStack(alignment: .leading, spacing: 16) {
                     Text("DESPESA MANUAL").font(.caption.bold()).foregroundStyle(Noturno.emerald)
                     TextField("Descrição", text: $name).textInputAutocapitalization(.sentences).accessibilityLabel("Descrição")
+                        .onChange(of: name) { _, newValue in
+                            let clamped = ManualExpenseInput.clampedName(newValue)
+                            if clamped != newValue { name = clamped }
+                        }
                     Divider()
                     HStack {
                         Text("R$").foregroundStyle(Noturno.secondary)
                         TextField("0,00", text: $amount).keyboardType(.decimalPad).moneyFont(28).accessibilityLabel("Valor em reais")
                     }
-                    Text("Ex.: 1.234,56 · valor maior que zero").font(.caption).foregroundStyle(Noturno.secondary)
+                    Text("Ex.: 1.234,56 · de 0,01 até 1.000.000,00").font(.caption).foregroundStyle(Noturno.secondary)
                     DatePicker("Data", selection: $date, displayedComponents: .date)
                 }.nightCard()
                 Text("CATEGORIA").font(.caption.bold()).foregroundStyle(Noturno.secondary)
                 NightCategoryChoices(selection: $category)
-                NightSaveButton(saving: state.isSaving, valid: !trimmedName.isEmpty && ManualExpenseInput.amount(amount) != nil) {
+                NightSaveButton(saving: state.isSaving, valid: ManualExpenseInput.isValidName(name) && ManualExpenseInput.amount(amount) != nil) {
                     guard let value = ManualExpenseInput.amount(amount) else { return }
                     Task {
                         do {
