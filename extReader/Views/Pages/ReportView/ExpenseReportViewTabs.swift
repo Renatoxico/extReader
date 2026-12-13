@@ -1,159 +1,168 @@
+//
+//  ExpenseReportViewTabs.swift
+//  extReader
+//
+//  Created by Renato Dias on 26/11/25.
+//
 import SwiftUI
 
+/// Navigation targets used by `ExpenseReportState`; kept so the shared state compiles unchanged.
 enum ReportRoute: Hashable {
     case charts, category(String), merchant(String), allExpenses(Date?, Date?), expense(Int)
 }
 struct SelectedNightDay: Identifiable {
     let id: Date
 }
+
 struct ExpenseReportViewTabs: View {
     let report: ExpenseResponse
-    var initialRoute: ReportRoute? = nil
-    @StateObject private var store = NightReportStore()
-    @Namespace private var categoryNamespace
+    @EnvironmentObject private var state: ExpenseReportState
+    @State private var isExporting = false
+    @State private var exportedCSVURL: URL? = nil
+    @State private var showShareSheet = false
+    @State private var showExportError = false
     @State private var addingExpense = false
-    @State private var sharing = false
-    @State private var showAmounts = false
-    @State private var activity: SharePayload?
-    @State private var exportError = false
-    @State private var exporting = false
-    @State private var temporaryCSV: URL?
-    @State private var dismissedWarning = false
+    @State private var dismissedWarningSignature: String? = nil
+
+    /// The edited copy of the report once it is loaded, otherwise the report as opened.
+    private var current: ExpenseResponse {
+        if let loaded = state.report, loaded.sessionToken == report.sessionToken { return loaded }
+        return report
+    }
+
     var body: some View {
-        NavigationStack(path: $store.path) {
-            ZStack {
-                NoturnoBackground(tint: Noturno.amber)
-                if let data = store.current {
-                    NightDashboard(data: data)
-                        .id(store.month?.id ?? "all")
-                        .navigationDestination(for: ReportRoute.self) { route in
-                            destination(route, data: data)
+        let report = current
+        let busiestDay = report.NotableDays.sorted{$0.transactions > $1.transactions}.first
+        let expensiveDay = report.NotableDays.sorted{$0.total > $1.total}.first
+        let recurringExpense = report.SmartGroupExpenselist.sorted{$0.instances > $1.instances}.first
+        let warningSignature = uncategorizedWarningSignature(report)
+        let showWarning = !warningSignature.isEmpty && dismissedWarningSignature != warningSignature
+        ZStack {
+            BackgroundView()
+            if(showWarning){
+                HStack(spacing: 12) {
+                    Text("Despesas não categorizadas totalmente!")
+                        .font(.system(size: 16, weight: .semibold))
+                        .foregroundColor(.white)
+                    Spacer()
+                    Button {
+                        dismissedWarningSignature = warningSignature
+                    } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .font(.system(size: 18, weight: .semibold))
+                            .foregroundColor(.white)
+                    }
+                    .accessibilityLabel("Dispensar aviso")
+                }
+                .padding()
+                .frame(maxWidth: .infinity)
+                .background(Color.yellow.opacity(0.5))
+                .cornerRadius(0)
+                .shadow(radius: 4)
+                .transition(.move(edge: .top).combined(with: .opacity))
+                .zIndex(1)
                         }
-                } else { ProgressView("Preparando relatório…") }
-            }
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button { addingExpense = true } label: {
-                        Image(systemName: "plus").frame(width: 36, height: 36).background(Noturno.surface2, in: Circle())
-                    }.accessibilityLabel("Adicionar despesa").disabled(store.report == nil || store.isSaving)
+            TabView {
+                CategoryChartViewDG(report: report)
+
+                if((busiestDay != nil) && (expensiveDay != nil) && (recurringExpense != nil))
+                {
+                    ExpenseDashboardView(report: report)
                 }
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button { showAmounts = false; sharing = true } label: {
-                        Image(systemName: "square.and.arrow.up").frame(width: 36, height: 36)
-                            .background(Noturno.surface2, in: Circle())
-                    }.accessibilityLabel("Compartilhar relatório")
+
+                ExpensesView(groupedList: report.SmartGroupExpenselist, allExpenses: report.AllExpenses)
+            }
+            .tabViewStyle(.page)
+            .indexViewStyle(.page)
+            .frame(maxWidth: .infinity)
+        }
+        .overlay(alignment: .bottom) {
+            if state.isSaving {
+                ProgressView("Salvando…")
+                    .padding()
+                    .background(.ultraThinMaterial, in: Capsule())
+                    .padding()
+            }
+        }
+        .toolbar {
+            ToolbarItem(placement: .navigationBarTrailing) {
+                Button {
+                    addingExpense = true
+                } label: {
+                    Image(systemName: "plus")
                 }
+                .accessibilityLabel("Adicionar despesa")
+                .disabled(state.report?.sessionToken != report.sessionToken || state.isSaving)
             }
-            .sheet(isPresented: $addingExpense) { NightAddExpenseView() }
-            .overlay(alignment: .bottom) {
-                if store.isSaving { ProgressView("Salvando…").padding().background(Noturno.surface2, in: Capsule()).padding() }
-            }
-            .sheet(isPresented: $sharing) {
-                if let data = store.current {
-                    NavigationStack {
-                        ScrollView {
-                            VStack(spacing: 20) {
-                                NightShareHero(data: data, showAmounts: showAmounts)
-                                Toggle("Mostrar valores", isOn: $showAmounts)
-                                Button("Compartilhar imagem", systemImage: "square.and.arrow.up") {
-                                    let renderer = ImageRenderer(content: NightShareHero(data: data, showAmounts: showAmounts).frame(width: 360).padding().background(.black).environment(\.colorScheme, .dark))
-                                    renderer.scale = 3
-                                    if let image = renderer.uiImage { activity = SharePayload(items: [image]) }
-                                }
-                                Button { Task { await exportCSV() } } label: {
-                                    if exporting { ProgressView() } else { Label("Exportar CSV", systemImage: "tablecells") }
-                                }.disabled(exporting)
-                            }.padding()
-                        }.background(.black).navigationTitle("Compartilhar")
-                            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Fechar") { sharing = false } } }
-                            .sheet(item: $activity, onDismiss: cleanupCSV) { payload in ShareSheet(activityItems: payload.items) }
+            ToolbarItem(placement: .navigationBarTrailing) {
+                Button {
+                    Task { await exportCSV() }
+                } label: {
+                    if isExporting {
+                        ProgressView()
+                    } else {
+                        Image(systemName: "square.and.arrow.up")
                     }
                 }
+                .disabled(isExporting)
             }
-            .sheet(item: $store.selectedDay, onDismiss: { store.highlightedDay = nil }) { selected in
-                if let data = store.current {
-                    NightDaySheet(data: data, initialDate: selected.id)
-                        .presentationDetents([.medium, .large])
-                        .presentationDragIndicator(.visible)
-                        .presentationBackground(.ultraThinMaterial)
-                        .presentationCornerRadius(28)
-                }
-            }
-            .safeAreaInset(edge: .top, spacing: 0) {
-                if let data = store.current, data.categories.contains(where: { $0.name == "Outros / Transferências" }), !dismissedWarning {
-                    HStack {
-                        Text("Há despesas sem categoria.").font(.caption)
-                        Spacer()
-                        Button("Dispensar", systemImage: "xmark") { dismissedWarning = true }.labelStyle(.iconOnly)
-                    }.padding(10).background(Noturno.surface)
-                }
-            }
-            .alert("Erro", isPresented: $exportError) { Button("OK", role: .cancel) {} } message: { Text("Não foi possível exportar o relatório.") }
         }
-        .environmentObject(store)
-        .preferredColorScheme(.dark)
-        .tint(Noturno.emerald)
-        .foregroundStyle(Noturno.text)
-        .buttonStyle(NoturnoPress())
-        .sensoryFeedback(.selection, trigger: store.feedback)
-        .task(id: report.sessionToken) {
-            await store.load(report)
-            if let initialRoute, store.path.isEmpty { store.path = [initialRoute] }
+        .sheet(isPresented: $addingExpense) {
+            NightAddExpenseView().environmentObject(state)
+        }
+        .sheet(isPresented: $showShareSheet, onDismiss: {
+            if let url = exportedCSVURL {
+                try? FileManager.default.removeItem(at: url)
+                exportedCSVURL = nil
+            }
+        }) {
+            if let url = exportedCSVURL {
+                ShareSheet(activityItems: [url])
+            }
+        }
+        .alert("Erro", isPresented: $showExportError) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("Não foi possível exportar o relatório.")
+        }
+        .task(id: self.report.sessionToken) {
+            await state.load(self.report)
         }
     }
-    @ViewBuilder private func destination(_ route: ReportRoute, data: FilteredReport) -> some View {
-        switch route {
-        case .charts: NightCharts(data: data, namespace: categoryNamespace)
-        case .category(let name): NightCategoryDetail(data: data, name: name).nightZoom(id: name, namespace: categoryNamespace)
-        case .merchant(let name): NightMerchantDetail(data: data, name: name)
-        case .allExpenses(let start, let end): NightExpenseTimeline(data: data, rangeStart: start, rangeEnd: end)
-        case .expense(let id):
-            if let expense = store.expense(id) { ExpenseDetailView(expense: expense) }
-            else { ContentUnavailableView("Despesa excluída", systemImage: "receipt") }
-        }
-    }
+
     private func exportCSV() async {
-        exporting = true
-        defer { exporting = false }
+        isExporting = true
+        defer { isExporting = false }
         do {
-            let csv = try await ExpenseService.shared.exportCSV(sessionId: store.report?.sessionToken ?? report.sessionToken)
-            let url = FileManager.default.temporaryDirectory.appendingPathComponent("despesas-\(UUID().uuidString).csv")
-            try csv.write(to: url); temporaryCSV = url; activity = SharePayload(items: [url])
-        } catch { exportError = true }
+            let csvData = try await ExpenseService.shared.exportCSV(sessionId: current.sessionToken)
+            let tempURL = FileManager.default.temporaryDirectory
+                .appendingPathComponent("despesas-\(UUID().uuidString).csv")
+            try csvData.write(to: tempURL)
+            exportedCSVURL = tempURL
+            showShareSheet = true
+        } catch {
+            showExportError = true
+        }
     }
-    private func cleanupCSV() { if let url = temporaryCSV { try? FileManager.default.removeItem(at: url) }; temporaryCSV = nil }
-}
-private struct SharePayload: Identifiable { let id = UUID(); let items: [Any] }
-struct NightShareHero: View {
-    let data: FilteredReport
-    let showAmounts: Bool
-    var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            Text("Somaí · RELATÓRIO").font(.headline).foregroundStyle(Noturno.emerald)
-            Text("\(Noturno.date(data.start)) – \(Noturno.date(data.end, "dd MMM yyyy"))").font(.caption).foregroundStyle(Noturno.secondary)
-            Text(showAmounts ? Noturno.money(data.total) : "R$ •••").moneyFont(40)
-            NightProportionBar(categories: data.visibleCategories, total: data.total)
-            Text("\(data.expenses.count) lançamentos · \(data.merchants.count) estabelecimentos").font(.caption)
-            if let biggest = data.biggest {
-                Text("Maior compra").foregroundStyle(Noturno.secondary)
-                Text(biggest.name).font(.headline)
-                Text(showAmounts ? Noturno.money(biggest.value) : "R$ •••").moneyFont(28)
-            }
-        }.nightCard()
+
+    private func uncategorizedWarningSignature(_ report: ExpenseResponse) -> String {
+        let uncategorizedExpenses = report.AllExpenses.filter { expense in
+            expense.category?.isEmpty ?? true
+        }
+
+        guard !uncategorizedExpenses.isEmpty else { return "" }
+
+        return ([report.sessionToken] + uncategorizedExpenses.map {
+            "\($0.expenseName)|\($0.date)|\($0.value)"
+        }).joined(separator: "#")
     }
 }
+
 #if DEBUG
-#Preview("Noturno+ · 3 meses") { ExpenseReportViewTabs(report: .stressPreview) }
-#Preview("Noturno+ · categorias") { ExpenseReportViewTabs(report: .stressPreview, initialRoute: .charts) }
-#Preview("Noturno+ · timeline") { ExpenseReportViewTabs(report: .stressPreview, initialRoute: .allExpenses(nil, nil)) }
-#Preview("Noturno+ · categoria") { ExpenseReportViewTabs(report: .stressPreview, initialRoute: .category("Supermercado")) }
-#Preview("Noturno+ · estabelecimento") { ExpenseReportViewTabs(report: .stressPreview, initialRoute: .merchant("Uber")) }
-#Preview("Noturno+ · Moradia · texto ampliado") {
-    ExpenseReportViewTabs(report: .stressPreview, initialRoute: .category("Moradia / Contas"))
-        .environment(\.dynamicTypeSize, .accessibility3)
+#Preview {
+    NavigationStack {
+        ExpenseReportViewTabs(report: .preview)
+    }
+    .environmentObject(ExpenseReportState())
 }
-#Preview("Noturno+ · despesa") {
-    ExpenseReportViewTabs(report: .stressPreview, initialRoute: .expense(0))
-}
-#Preview("Noturno+ · período curto") { ExpenseReportViewTabs(report: .preview) }
 #endif
