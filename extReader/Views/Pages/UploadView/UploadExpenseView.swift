@@ -96,7 +96,7 @@ struct UploadExpenseView: View {
                 }
                 
                 Label("Lemos só o arquivo. Nada de conexão com o seu banco.", systemImage: "lock")
-                    .font(.caption).foregroundStyle(Noturno.tertiary)
+                    .font(.caption).foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
                 Spacer()
             }

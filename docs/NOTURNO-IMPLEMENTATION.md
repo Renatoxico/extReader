@@ -1,5 +1,7 @@
 # Noturno+ — implementação frontend
 
+> **Dezembro/2026:** as telas de relatório do Noturno+ foram removidas e a UI original voltou (donut por categoria, destaques e lista de despesas). Continuam no app: `Design/Noturno.swift` (usado pelas telas de edição), `NightExpenseEditing.swift`, `ExpenseReportState`/`PreparedReport` e os testes. O restante deste documento descreve a versão anterior.
+
 ## Escopo e arquivos
 
 - `extReader/Design/Noturno.swift` (novo): cores, fundos radiais, moeda pt-BR, datas, tipografia monetária escalável, cartões, ícones, estado pressionado e transição de zoom com fallback no iOS 17.
