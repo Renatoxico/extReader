@@ -13,7 +13,6 @@
 - `extReader/Views/Components/ExpenseDetailView.swift` (alterado): formatação monetária pt-BR no detalhe existente.
 - `extReader/Views/Pages/UploadView/UploadExpenseView.swift` (alterado): apenas linha de confiança acrescentada ao layout. NoFilesView, SelectedFilesView, botões, DocumentPicker, tipos PDF, limites, validações e envio preservados.
 - `extReader/Testing/PreviewFixtures.swift` (alterado) e `Testing/PreviewFixtures/sample-stress.json` (novo): previews curtos e de stress. Fixture inspecionado: declaração explícita de dados fictícios, nomes comerciais, nenhum CPF ou nome pessoal aparente.
-- `Tests/Noturno/main.swift` (novo): verificações executáveis sem dependências externas.
 
 Removidas as telas antigas de relatório (`CategoryChartViewDG`, `CategoryListView`, `ExpenseDashboardView`, `ExpensesView`, `TopExpensesView`) e os componentes que só elas usavam (`StatCard`, `GroupedExpenseCard`, `GroupedExpenseListItemView`, `ExpenseListItemView`). O app usa Swift Charts; nenhuma dependência foi adicionada. As referências de pacotes preexistentes do projeto não foram alteradas.
 
@@ -64,12 +63,5 @@ xcodebuild -project extReader.xcodeproj -scheme extReader -destination 'generic/
 Bloqueado antes da compilação pelas dependências preexistentes: `Could not resolve host: github.com`. O xcodebuild tentou resolver os pacotes mesmo com a resolução automática desabilitada; não houve adição de pacotes ou alterações deliberadas em suas versões.
 
 Checagem independente com swiftc e SDK do simulador, alvo arm64 iOS 17.6: novos arquivos de relatório e integração com HomeView, upload, histórico e detalhe. Serviços substituídos somente em arquivos temporários de validação, sem alterar os serviços do app. Esta checagem não substitui o build completo/linkedição nem verifica Firebase/Google Sign-In.
-
-Testes de dados:
-
-```sh
-xcrun swiftc -module-cache-path /tmp/noturno-host-cache extReader/Utils/ExpenseReport.swift extReader/Utils/PreparedReport.swift Tests/Noturno/main.swift -o /tmp/noturno-data-tests
-/tmp/noturno-data-tests extReader/Testing/PreviewFixtures/sample-stress.json
-```
 
 Verificações: 144 lançamentos, R$ 14.521,10, setembro R$ 5.308,19, filtros, cores, top-N, destaques, 14 semanas, acumulado, duplicatas, meses parciais, relatório vazio, limite de seis/sete categorias e fixture gerado de 1.000 lançamentos ao longo de 500 dias.
