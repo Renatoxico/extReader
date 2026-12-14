@@ -14,7 +14,7 @@
     <key>SOMAI_API_BASE_URL</key>
 	<string>$(SOMAI_API_BASE_URL)</string>
 	<key>CFBundleDisplayName</key>
-	<string>Somai</string>
+	<string>Somaí</string>
 	<key>LSSupportsOpeningDocumentsInPlace</key>
 	<true/>
 	<key>UILaunchScreen</key>
