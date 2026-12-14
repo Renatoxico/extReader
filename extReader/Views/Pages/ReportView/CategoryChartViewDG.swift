@@ -4,8 +4,8 @@
 //
 //  Created by Renato Dias on 01/04/26.
 //
-//  The category page of a report: a glass hero card with the total and a bar split
-//  by category, then every category ranked with its own share bar. It replaced a
+//  The category page of a report: a glass hero card with the total and a treemap of
+//  the categories, then every category ranked with its own share bar. It replaced a
 //  DGCharts donut, where one dominant category turned the ring into a single color
 //  and the small ones into slivers.
 //
@@ -89,8 +89,8 @@ struct CategoryChartViewDG: View {
 
 // MARK: - Hero card
 
-/// Total on top, then one bar split into category segments. Tapping a segment
-/// shows that category's value in the headline; tapping it again goes back to the total.
+/// Total on top, then a treemap of the categories. Tapping a block shows that
+/// category's value in the headline; tapping it again goes back to the total.
 private struct CategorySpectrumCard: View {
     let categories: [TotalByCategory]
     let total: Double
@@ -122,11 +122,11 @@ private struct CategorySpectrumCard: View {
             }
             .accessibilityElement(children: .combine)
 
-            segments
-                .frame(height: 16)
-
             if !categories.isEmpty {
-                Text("Toque em uma faixa para ver a categoria")
+                CategoryTreemap(categories: categories, total: total, selected: $selected, grown: grown)
+                    .frame(height: 190)
+
+                Text("Toque em um bloco para ver a categoria")
                     .font(.caption2)
                     .foregroundStyle(.tertiary)
             }
@@ -146,33 +146,152 @@ private struct CategorySpectrumCard: View {
         }
         return "\((item.value / total).formatted(.percent.precision(.fractionLength(0)))) do total"
     }
+}
 
-    private var segments: some View {
+// MARK: - Treemap
+
+/// Glass blocks sized by each category's share (squarified, so blocks stay close to
+/// square). Tiny categories get a minimum area so they stay visible and tappable; their
+/// labels still show the real share.
+private struct CategoryTreemap: View {
+    let categories: [TotalByCategory]
+    let total: Double
+    @Binding var selected: String?
+    let grown: Bool
+
+    /// Smallest share of the layout any block gets, whatever its real value.
+    private let minimumShare = 0.035
+
+    var body: some View {
         GeometryReader { geo in
-            let gap: CGFloat = 3
-            let usable = max(0, geo.size.width - gap * CGFloat(max(categories.count - 1, 0)))
-            HStack(spacing: gap) {
-                ForEach(categories, id: \.category) { item in
-                    let color = Color.forCategory(item.category)
-                    let share = total > 0 ? item.value / total : 0
-                    let dimmed = selected != nil && selected != item.category
-                    Capsule()
-                        .fill(LinearGradient(colors: [color.mix(with: .white, by: 0.15), color.mix(with: .black, by: 0.2)],
-                                             startPoint: .top, endPoint: .bottom))
-                        .overlay(Capsule().strokeBorder(.white.opacity(0.25), lineWidth: 0.5))
-                        .opacity(dimmed ? 0.3 : 1)
-                        .frame(width: max(6, usable * share * (grown ? 1 : 0.02)))
-                        .contentShape(Rectangle())
-                        .onTapGesture {
-                            selected = selected == item.category ? nil : item.category
-                        }
-                        .accessibilityElement()
-                        .accessibilityLabel("\(item.category.categoryDisplayName), \(share.formatted(.percent.precision(.fractionLength(0))))")
-                        .accessibilityAddTraits(.isButton)
+            let weights = categories.map { max($0.value / max(total, 0.01), minimumShare) }
+            let rects = Treemap.squarify(weights, in: CGRect(origin: .zero, size: geo.size))
+            ZStack(alignment: .topLeading) {
+                ForEach(Array(categories.enumerated()), id: \.element.category) { index, item in
+                    let rect = rects[index].insetBy(dx: 2, dy: 2)
+                    TreemapBlock(
+                        category: item.category,
+                        share: total > 0 ? item.value / total : 0,
+                        size: rect.size,
+                        isDimmed: selected != nil && selected != item.category,
+                        isSelected: selected == item.category
+                    )
+                    .frame(width: max(rect.width, 0), height: max(rect.height, 0))
+                    .scaleEffect(grown ? 1 : 0.85)
+                    .opacity(grown ? 1 : 0)
+                    .animation(.spring(response: 0.6, dampingFraction: 0.8).delay(Double(index) * 0.03), value: grown)
+                    .offset(x: rect.minX, y: rect.minY)
+                    .onTapGesture {
+                        selected = selected == item.category ? nil : item.category
+                    }
+                    .accessibilityElement()
+                    .accessibilityLabel("\(item.category.categoryDisplayName), \((total > 0 ? item.value / total : 0).formatted(.percent.precision(.fractionLength(0))))")
+                    .accessibilityAddTraits(selected == item.category ? [.isButton, .isSelected] : .isButton)
                 }
-                Spacer(minLength: 0)
             }
         }
+    }
+}
+
+/// One category block: its color as tinted glass with a lit top edge; the name and
+/// share appear when the block is big enough to hold them.
+private struct TreemapBlock: View {
+    let category: String
+    let share: Double
+    let size: CGSize
+    let isDimmed: Bool
+    let isSelected: Bool
+
+    var body: some View {
+        let color = Color.forCategory(category)
+        let shape = RoundedRectangle(cornerRadius: min(12, min(size.width, size.height) / 3), style: .continuous)
+        let showsName = size.width >= 70 && size.height >= 46
+        let showsShare = size.width >= 34 && size.height >= 24
+        shape
+            .fill(LinearGradient(colors: [color.opacity(isSelected ? 0.85 : 0.62), color.mix(with: .black, by: 0.35).opacity(isSelected ? 0.75 : 0.45)],
+                                 startPoint: .top, endPoint: .bottom))
+            .overlay(
+                shape.strokeBorder(
+                    LinearGradient(colors: [.white.opacity(isSelected ? 0.7 : 0.4), .white.opacity(0.04)], startPoint: .top, endPoint: .bottom),
+                    lineWidth: isSelected ? 1.5 : 0.75
+                )
+            )
+            .overlay(alignment: .topLeading) {
+                if showsShare {
+                    VStack(alignment: .leading, spacing: 1) {
+                        if showsName {
+                            Text(category.categoryShortName)
+                                .font(.caption.weight(.semibold))
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.75)
+                        }
+                        Text(share.formatted(.percent.precision(.fractionLength(0))))
+                            .font(.system(showsName ? .title3 : .caption, design: .rounded).weight(.heavy))
+                            .monospacedDigit()
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.6)
+                    }
+                    .foregroundStyle(Color.categoryGlyph(category))
+                    .padding(showsName ? 10 : 6)
+                }
+            }
+            .shadow(color: color.opacity(isSelected ? 0.5 : 0), radius: 12)
+            .opacity(isDimmed ? 0.35 : 1)
+            .contentShape(shape)
+    }
+}
+
+/// Squarified treemap layout (Bruls, Huizing and van Wijk): fills `rect` with one
+/// rectangle per weight, in the given order, keeping aspect ratios close to 1.
+enum Treemap {
+    static func squarify(_ weights: [Double], in rect: CGRect) -> [CGRect] {
+        var result = [CGRect](repeating: .zero, count: weights.count)
+        let sum = weights.reduce(0, +)
+        guard sum > 0, rect.width > 0, rect.height > 0 else { return result }
+        let scale = Double(rect.width * rect.height) / sum
+        let areas = weights.map { $0 * scale }
+        var remaining = rect
+        var start = 0
+
+        func worst(_ row: ArraySlice<Double>, _ side: Double) -> Double {
+            let s = row.reduce(0, +)
+            guard let mx = row.max(), let mn = row.min(), s > 0, mn > 0 else { return .infinity }
+            return max(side * side * mx / (s * s), (s * s) / (side * side * mn))
+        }
+
+        while start < areas.count {
+            let side = Double(min(remaining.width, remaining.height))
+            var end = start + 1
+            while end < areas.count, worst(areas[start...end], side) <= worst(areas[start..<end], side) {
+                end += 1
+            }
+            let row = areas[start..<end]
+            let rowArea = row.reduce(0, +)
+            let isLast = end == areas.count
+            if remaining.width >= remaining.height {
+                // Column on the left, its blocks stacked top to bottom.
+                let width = isLast ? Double(remaining.width) : rowArea / Double(remaining.height)
+                var y = Double(remaining.minY)
+                for (k, area) in row.enumerated() {
+                    let height = area / width
+                    result[start + k] = CGRect(x: Double(remaining.minX), y: y, width: width, height: height)
+                    y += height
+                }
+                remaining = CGRect(x: remaining.minX + width, y: remaining.minY, width: max(0, remaining.width - width), height: remaining.height)
+            } else {
+                // Row across the top, its blocks side by side.
+                let height = isLast ? Double(remaining.height) : rowArea / Double(remaining.width)
+                var x = Double(remaining.minX)
+                for (k, area) in row.enumerated() {
+                    let width = area / height
+                    result[start + k] = CGRect(x: x, y: Double(remaining.minY), width: width, height: height)
+                    x += width
+                }
+                remaining = CGRect(x: remaining.minX, y: remaining.minY + height, width: remaining.width, height: max(0, remaining.height - height))
+            }
+            start = end
+        }
+        return result
     }
 }
 
@@ -230,7 +349,17 @@ private struct CategoryShareRow: View {
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 12)
-        .background(isSelected ? color.opacity(0.12) : .clear)
+        .background(
+            // A wash of the category color behind the icon, fading out to the right.
+            LinearGradient(
+                stops: [
+                    .init(color: color.opacity(isSelected ? 0.30 : 0.16), location: 0),
+                    .init(color: color.opacity(isSelected ? 0.10 : 0.04), location: 0.45),
+                    .init(color: .clear, location: 0.8)
+                ],
+                startPoint: .leading, endPoint: .trailing
+            )
+        )
         .contentShape(Rectangle())
         .onAppear {
             withAnimation(.spring(response: 0.9, dampingFraction: 0.85).delay(0.15)) { filled = true }
