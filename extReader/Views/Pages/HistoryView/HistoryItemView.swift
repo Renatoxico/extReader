@@ -5,58 +5,57 @@
 //  Created by Renato Dias on 21/11/25.
 //
 
-
 import SwiftUI
 
+/// One report row, laid out like the file rows on the upload screen:
+/// icon tile, date and count on the left, total and chevron on the right.
 struct HistoryItemView: View {
     let report: ReportSummary
     let isLoading: Bool
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(report.formattedTotal)
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundColor(.primary)
-                    .lineLimit(1)
+        HStack(spacing: 12) {
+            Image(systemName: "doc.text.fill")
+                .font(.system(size: 16, weight: .semibold))
+                .foregroundStyle(ReportStyle.brand)
+                .frame(width: ReportStyle.iconSize, height: ReportStyle.iconSize)
+                .background(ReportStyle.brand.opacity(0.14), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+                .accessibilityHidden(true)
 
-                Spacer(minLength: 12)
-
+            VStack(alignment: .leading, spacing: 2) {
                 Text(report.formattedCreatedAt)
-                    .font(.caption2)
-                    .foregroundColor(.secondary)
+                    .font(.body.weight(.medium))
+                    .foregroundStyle(.primary)
                     .lineLimit(1)
-            }
-
-            HStack(alignment: .firstTextBaseline) {
-                Text(report.shortId)
-                    .font(.system(.caption2, design: .monospaced))
-                    .foregroundColor(.secondary.opacity(0.8))
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-
-                Spacer(minLength: 12)
-
                 Text(report.formattedCount)
-                    .font(.caption2)
-                    .foregroundColor(.secondary)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
                     .lineLimit(1)
             }
 
-            if isLoading {
-                ProgressView()
-                    .progressViewStyle(.linear)
-                    .tint(.green)
+            Spacer(minLength: 8)
+
+            Text(report.formattedTotal)
+                .moneyStyle(.body.weight(.semibold))
+
+            Group {
+                if isLoading {
+                    ProgressView()
+                        .controlSize(.small)
+                        .tint(ReportStyle.brand)
+                } else {
+                    Image(systemName: "chevron.right")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(.tertiary)
+                }
             }
+            .frame(width: 16)
         }
         .padding(.horizontal, 14)
-        .padding(.vertical, 13)
+        .padding(.vertical, 12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.white.opacity(0.03))
-        .overlay(
-            RoundedRectangle(cornerRadius: 8)
-                .strokeBorder(isLoading ? Color.green.opacity(0.28) : Color.clear)
-        )
-        .clipShape(RoundedRectangle(cornerRadius: 8))
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+        .accessibilityHint(isLoading ? "Carregando" : "Abre o relatório")
     }
 }

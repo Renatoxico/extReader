@@ -19,67 +19,86 @@ struct HistoryView: View {
         ZStack {
             BackgroundView()
 
-            NavigationStack {
-                VStack(spacing: 0) {
-                    HistoryHeaderView()
+            ScrollView {
+                VStack(alignment: .leading, spacing: 20) {
+                    HistoryHeaderView(reportCount: reports.count)
+                        .padding(.top, 24)
 
                     if isLoadingReports && reports.isEmpty {
-                        Spacer()
-                        ProgressView("Carregando histórico...")
-                            .tint(.green)
-                            .foregroundColor(.secondary)
-                        Spacer()
+                        HStack {
+                            Spacer()
+                            ProgressView("Carregando histórico…")
+                                .tint(ReportStyle.brand)
+                                .foregroundStyle(.secondary)
+                            Spacer()
+                        }
+                        .padding(.vertical, 48)
                     } else if let loadErrorMessage, reports.isEmpty {
                         HistoryErrorView(message: loadErrorMessage) {
                             Task { await loadReports() }
                         }
-                        Spacer()
                     } else if reports.isEmpty {
                         NoHistoryView()
-                        Spacer()
                     } else {
-                        ScrollView {
-                            LazyVStack(spacing: 8) {
-                                ForEach(reports) { report in
-                                    Button {
-                                        Task { await getReportData(report.reportId) }
-                                    } label: {
-                                        HistoryItemView(
-                                            report: report,
-                                            isLoading: loadingReportId == report.reportId
-                                        )
-                                    }
-                                    .buttonStyle(.plain)
-                                    .disabled(loadingReportId != nil)
-                                }
-                            }
-                            .padding(12)
-                        }
-                        .background(Color(red: 17/255, green: 20/255, blue: 26/255))
-                        .refreshable {
-                            await loadReports()
-                        }
+                        reportList
                     }
                 }
-                .onAppear {
-                    Task { await loadReports() }
-                }
-                .alert("Erro", isPresented: $showErrorAlert) {
-                    Button("OK", role: .cancel) {}
-                } message: {
-                    Text(errorMessage)
-                }
+                .padding(.horizontal, 20)
+                .padding(.bottom, 24)
+                .frame(maxWidth: 520)
+                .frame(maxWidth: .infinity)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .refreshable {
+                await loadReports()
             }
 
             if loadingReportId != nil {
-                Color.black.opacity(0.4).ignoresSafeArea()
-                ProgressView("Carregando...")
-                    .padding()
-                    .background(Color.black.opacity(0.7))
-                    .foregroundColor(.green)
-                    .cornerRadius(12)
+                Color.black.opacity(0.5)
+                    .ignoresSafeArea()
+                VStack(spacing: 12) {
+                    ProgressView()
+                        .controlSize(.large)
+                        .tint(.white)
+                    Text("Abrindo relatório…")
+                        .font(.subheadline.weight(.medium))
+                }
+                .padding(24)
+                .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
             }
         }
+        .onAppear {
+            Task { await loadReports() }
+        }
+        .alert("Erro", isPresented: $showErrorAlert) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(errorMessage)
+        }
+    }
+
+    /// All reports in one grouped card, with inset dividers like the upload file list.
+    private var reportList: some View {
+        LazyVStack(spacing: 0) {
+            ForEach(Array(reports.enumerated()), id: \.element.id) { index, report in
+                Button {
+                    Task { await getReportData(report.reportId) }
+                } label: {
+                    HistoryItemView(
+                        report: report,
+                        isLoading: loadingReportId == report.reportId
+                    )
+                }
+                .buttonStyle(HistoryRowStyle())
+                .disabled(loadingReportId != nil)
+
+                if index < reports.count - 1 {
+                    Divider().padding(.leading, 14 + ReportStyle.iconSize + 12)
+                }
+            }
+        }
+        .reportCard()
+        .clipShape(RoundedRectangle(cornerRadius: ReportStyle.cardRadius, style: .continuous))
     }
 
     func loadReports() async {
@@ -108,31 +127,49 @@ struct HistoryView: View {
     }
 }
 
+/// Row highlight while pressed, so the list feels tappable without changing its layout.
+private struct HistoryRowStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .background(configuration.isPressed ? Color.white.opacity(0.06) : .clear)
+    }
+}
+
+/// Load failure, in the same card language as the empty state.
 private struct HistoryErrorView: View {
     let message: String
     let onRetry: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(spacing: 10) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .font(.system(size: 28, weight: .regular))
+                .foregroundStyle(.orange)
+                .frame(width: 64, height: 64)
+                .background(Color.orange.opacity(0.14), in: Circle())
+                .accessibilityHidden(true)
+
+            Text("Não foi possível carregar")
+                .font(.headline)
+                .foregroundStyle(.primary)
+
             Text(message)
-                .font(.subheadline)
-                .foregroundColor(.red.opacity(0.85))
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
 
             Button(action: onRetry) {
-                Text("Tentar novamente")
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundColor(.green)
+                Label("Tentar novamente", systemImage: "arrow.clockwise")
+                    .frame(maxWidth: .infinity)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(UploadButtonStyle(prominent: true))
+            .padding(.top, 6)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(20)
-        .overlay(
-            RoundedRectangle(cornerRadius: 8)
-                .strokeBorder(Color.white.opacity(0.10), style: StrokeStyle(lineWidth: 1, dash: [5, 5]))
-        )
-        .padding(16)
+        .padding(.vertical, 24)
+        .padding(.horizontal, 20)
+        .frame(maxWidth: .infinity)
+        .reportCard()
     }
 }
 
