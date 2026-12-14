@@ -32,7 +32,7 @@ struct NoFilesView: View {
         .overlay(
             // Dashed inner outline marks this as the place to drop files.
             RoundedRectangle(cornerRadius: ReportStyle.cardRadius - 6, style: .continuous)
-                .strokeBorder(ReportStyle.brand.opacity(0.22), style: StrokeStyle(lineWidth: 1, dash: [6, 5]))
+                .strokeBorder(Color.white.opacity(0.14), style: StrokeStyle(lineWidth: 1, dash: [6, 5]))
                 .padding(6)
         )
         .contentShape(Rectangle())

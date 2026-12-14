@@ -83,7 +83,7 @@ struct ExpenseDetailView: View {
                 }
                 .padding()
                 .frame(maxWidth: .infinity)
-                .reportCard()
+                .reportCard(tint: (expense.category ?? "").isUncategorized ? nil : Color.forCategory(expense.category ?? ""))
                 // Change category / delete (expense editing).
                 .modifier(NightExpenseActions(detail: detail, showButtons: true))
             }

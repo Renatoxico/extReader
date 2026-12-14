@@ -11,8 +11,8 @@ import SwiftUI
 enum ReportStyle {
     /// Brand green, used for actions and highlights (never for money spent).
     static let brand = Color(red: 16/255, green: 185/255, blue: 129/255)
-    /// Deep green-tinted surface, so cards read as Somai rather than stock grey boxes.
-    static let cardBackground = Color(red: 14/255, green: 23/255, blue: 19/255)
+    /// Neutral graphite glass; a card picks up color only from its category tint.
+    static let cardBackground = Color(red: 19/255, green: 20/255, blue: 23/255)
     static let chipBackground = Color(.tertiarySystemFill)
     static let cardRadius: CGFloat = 20
     static let screenPadding: CGFloat = 16
@@ -42,19 +42,57 @@ extension String {
 
 // MARK: - Shared views
 
-/// Round category icon with a fixed frame, so rows align no matter the symbol.
+/// Category icon as a small glossy tile: the category color as a vertical gradient,
+/// a white glyph and a light top highlight, so icons read like app icons rather than
+/// bare symbols. Fixed frame, so rows align no matter the symbol.
 struct CategoryIcon: View {
     let category: String
     var size: CGFloat = ReportStyle.iconSize
 
     var body: some View {
         let color = Color.forCategory(category)
+        let shape = RoundedRectangle(cornerRadius: size * 0.3, style: .continuous)
         Image(systemName: .iconName(forCategory: category))
-            .font(.system(size: size * 0.42, weight: .semibold))
-            .foregroundStyle(color)
+            .font(.system(size: size * 0.44, weight: .semibold))
+            .symbolRenderingMode(.hierarchical)
+            .foregroundStyle(Color.categoryGlyph(category))
             .frame(width: size, height: size)
-            .background(color.opacity(0.16), in: Circle())
+            .background(
+                shape.fill(LinearGradient(colors: [color.mix(with: .white, by: 0.18), color.mix(with: .black, by: 0.28)],
+                                          startPoint: .top, endPoint: .bottom))
+            )
+            .overlay(
+                shape.strokeBorder(
+                    LinearGradient(colors: [.white.opacity(0.45), .white.opacity(0.05)], startPoint: .top, endPoint: .bottom),
+                    lineWidth: 0.75
+                )
+            )
+            .shadow(color: color.opacity(0.35), radius: size * 0.12, y: size * 0.06)
             .accessibilityHidden(true)
+    }
+}
+
+extension Color {
+    /// Glyph color on a category tile: dark on the light colors (yellow, mint), white elsewhere.
+    static func categoryGlyph(_ category: String) -> Color {
+        switch category {
+        case "Lazer / Entretenimento / Pets", "Moradia / Contas":
+            return .black.opacity(0.72)
+        default:
+            return .white
+        }
+    }
+
+    /// Blends toward another color; a small stand-in for `Color.mix`, which needs iOS 18.
+    func mix(with other: Color, by amount: Double) -> Color {
+        let a = UIColor(self), b = UIColor(other)
+        var (r1, g1, b1, a1): (CGFloat, CGFloat, CGFloat, CGFloat) = (0, 0, 0, 0)
+        var (r2, g2, b2, a2): (CGFloat, CGFloat, CGFloat, CGFloat) = (0, 0, 0, 0)
+        a.getRed(&r1, green: &g1, blue: &b1, alpha: &a1)
+        b.getRed(&r2, green: &g2, blue: &b2, alpha: &a2)
+        let t = CGFloat(amount)
+        return Color(red: Double(r1 + (r2 - r1) * t), green: Double(g1 + (g2 - g1) * t),
+                     blue: Double(b1 + (b2 - b1) * t), opacity: Double(a1 + (a2 - a1) * t))
     }
 }
 
@@ -114,19 +152,23 @@ struct FilterChip: View {
     }
 }
 
-/// The Somai card surface: green-tinted fill, a soft glow from the top-leading corner
-/// and a lit top edge that fades out, instead of a flat box with a uniform border.
+/// The Somai card surface: a graphite glass fill, a soft glow from the top-leading corner
+/// and a lit top edge that fades out. Pass a category color as `tint` to light the card
+/// in that category's color; without one the light is neutral.
 struct SomaiSurface: View {
     var radius: CGFloat = ReportStyle.cardRadius
+    var tint: Color? = nil
+    var emphasized = false
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+        let glow = tint ?? .white
         shape
             .fill(ReportStyle.cardBackground)
             .overlay(
                 shape.fill(
                     RadialGradient(
-                        colors: [ReportStyle.brand.opacity(0.10), .clear],
+                        colors: [glow.opacity(tint == nil ? 0.05 : (emphasized ? 0.30 : 0.16)), .clear],
                         center: .topLeading, startRadius: 0, endRadius: 260
                     )
                 )
@@ -134,7 +176,11 @@ struct SomaiSurface: View {
             .overlay(
                 shape.strokeBorder(
                     LinearGradient(
-                        colors: [Color.white.opacity(0.14), Color.white.opacity(0.03), .clear],
+                        colors: [
+                            (tint ?? .white).opacity(tint == nil ? 0.14 : (emphasized ? 0.65 : 0.38)),
+                            Color.white.opacity(0.03),
+                            .clear
+                        ],
                         startPoint: .top, endPoint: .bottom
                     ),
                     lineWidth: 1
@@ -146,10 +192,10 @@ struct SomaiSurface: View {
 
 extension View {
     /// The single card container used across the app.
-    func reportCard(padding: CGFloat = 0) -> some View {
+    func reportCard(padding: CGFloat = 0, tint: Color? = nil) -> some View {
         self
             .padding(padding)
-            .background(SomaiSurface())
+            .background(SomaiSurface(tint: tint))
     }
 
     /// Money as shown in lists: tabular digits, never green.

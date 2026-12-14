@@ -70,7 +70,7 @@ private struct HistoryDateTile: View {
             Text(date.map { Noturno.date($0, "MMM").uppercased() } ?? "—")
                 .font(.caption2.weight(.heavy))
                 .tracking(0.6)
-                .foregroundStyle(ReportStyle.brand)
+                .foregroundStyle(.secondary)
             Text(date.map { Noturno.date($0, "dd") } ?? "··")
                 .font(.system(.title3, design: .rounded).weight(.heavy))
                 .monospacedDigit()
@@ -79,11 +79,11 @@ private struct HistoryDateTile: View {
         .frame(width: width, height: width + 4)
         .background(
             RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(ReportStyle.brand.opacity(0.12))
+                .fill(LinearGradient(colors: [.white.opacity(0.10), .white.opacity(0.04)], startPoint: .top, endPoint: .bottom))
         )
         .overlay(
             RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .strokeBorder(ReportStyle.brand.opacity(0.25), lineWidth: 1)
+                .strokeBorder(LinearGradient(colors: [.white.opacity(0.22), .white.opacity(0.04)], startPoint: .top, endPoint: .bottom), lineWidth: 1)
         )
         .accessibilityHidden(true)
     }

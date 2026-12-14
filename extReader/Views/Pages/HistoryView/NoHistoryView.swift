@@ -12,9 +12,9 @@ struct NoHistoryView: View {
         VStack(spacing: 10) {
             Image(systemName: "clock.fill")
                 .font(.system(size: 30, weight: .regular))
-                .foregroundStyle(ReportStyle.brand)
+                .foregroundStyle(.secondary)
                 .frame(width: 64, height: 64)
-                .background(ReportStyle.brand.opacity(0.14), in: Circle())
+                .background(Color.white.opacity(0.08), in: Circle())
                 .accessibilityHidden(true)
 
             Text("Nenhum relatório ainda")

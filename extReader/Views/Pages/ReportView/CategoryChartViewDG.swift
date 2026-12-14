@@ -187,7 +187,7 @@ struct CategoryChartViewDG: View {
     ]
 
     var body: some View {
-        let categories = report.ExpensesByCategory.sorted(by: { $0.value > $1.value })
+        let categories = Self.categoryTotals(report.AllExpenses)
         let totalExpenses = report.AllExpenses.reduce(0) { $0 + $1.value }
         let count = report.AllExpenses.count
 
@@ -211,7 +211,7 @@ struct CategoryChartViewDG: View {
                 // Legend
                 LazyVGrid(columns: columns, alignment: .leading, spacing: 10) {
                     ForEach(categories, id: \.category) { item in
-                        let categoryExpenses = report.AllExpenses.filter { ($0.category ?? "") == item.category }
+                        let categoryExpenses = report.AllExpenses.filter { Self.categoryKey($0.category) == item.category }
                         let isSelected = selectedCategory?.category == item.category
                         let share = totalExpenses > 0 ? item.value / totalExpenses : 0
                         NavigationLink {
@@ -243,14 +243,7 @@ struct CategoryChartViewDG: View {
                             .padding(.horizontal, 10)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .background(
-                                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                    .fill(isSelected
-                                          ? Color.forCategory(item.category).opacity(0.16)
-                                          : ReportStyle.cardBackground)
-                            )
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                    .strokeBorder(isSelected ? Color.forCategory(item.category).opacity(0.5) : .clear, lineWidth: 1)
+                                SomaiSurface(radius: 14, tint: Color.forCategory(item.category), emphasized: isSelected)
                             )
                             .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                         }
@@ -264,6 +257,30 @@ struct CategoryChartViewDG: View {
             // Room for the page dots of the report TabView.
             .padding(.bottom, 48)
         }
+    }
+
+    /// The category a row is counted under: trimmed, with a missing or blank category
+    /// folded into "Outros / Transferências", the same rule `ExpenseReportState` uses.
+    static func categoryKey(_ category: String?) -> String {
+        let trimmed = (category ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? "Outros / Transferências" : trimmed
+    }
+
+    /// One total per category, built from the expenses themselves.
+    ///
+    /// The API's category summary groups by the raw column, so a report with both
+    /// null-category and "Outros / Transferências" rows came back with two entries that
+    /// decode to the same name. Duplicate IDs left holes in the grid, an extra donut
+    /// slice, and the null rows missing from the Outros list. Summing the expenses also
+    /// keeps the slices adding up to the "Total gasto" in the middle of the donut.
+    static func categoryTotals(_ expenses: [DetailedExpense]) -> [TotalByCategory] {
+        var totals: [String: Double] = [:]
+        for expense in expenses {
+            totals[categoryKey(expense.category), default: 0] += expense.value
+        }
+        return totals
+            .map { TotalByCategory(category: $0.key, value: $0.value) }
+            .sorted { $0.value != $1.value ? $0.value > $1.value : $0.category < $1.category }
     }
 }
 

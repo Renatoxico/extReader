@@ -43,7 +43,7 @@ struct CategoryListView: View {
                             }
                         }
                     }
-                    .reportCard()
+                    .reportCard(tint: Color.forCategory(category))
                 }
                 .padding(.horizontal, ReportStyle.screenPadding)
                 .padding(.vertical, 16)

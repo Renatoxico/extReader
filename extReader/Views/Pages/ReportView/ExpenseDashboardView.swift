@@ -152,7 +152,7 @@ private struct TopCategoryInsight: View {
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .reportCard()
+        .reportCard(tint: color)
         .onAppear {
             withAnimation(.spring(response: 0.9, dampingFraction: 0.85).delay(0.15)) { filled = true }
         }
