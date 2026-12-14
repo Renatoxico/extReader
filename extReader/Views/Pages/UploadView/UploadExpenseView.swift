@@ -27,12 +27,12 @@ struct UploadExpenseView: View {
             BackgroundView()
             ScrollView {
                 VStack(spacing: 24) {
-                    Image("logo")
+                    Image("somai-wordmark")
                         .resizable()
                         .aspectRatio(contentMode: .fit)
-                        .frame(maxWidth: 168)
+                        .frame(maxWidth: 136)
                         .padding(.top, 20)
-                        .accessibilityLabel("Somai")
+                        .accessibilityLabel("Somaí")
 
                     VStack(spacing: 6) {
                         Text("Comprovantes de Despesa")

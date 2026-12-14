@@ -18,11 +18,12 @@ struct LoginView: View {
                 VStack(spacing: 32) {
                     // Logo
                     VStack(spacing: 8) {
-                        Image("logo")
+                        // Same lockup as the launch screen, so launch flows into sign-in.
+                        Image("LaunchLockup")
                             .resizable()
                             .aspectRatio(contentMode: .fit)
-                            .frame(maxWidth: 240)
-                            .accessibilityLabel("Somai")
+                            .frame(maxWidth: 220)
+                            .accessibilityLabel("Somaí")
 
                         Text("Analise seus extratos bancários")
                             .font(.subheadline)
