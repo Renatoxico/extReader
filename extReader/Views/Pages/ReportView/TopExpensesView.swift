@@ -49,6 +49,7 @@ struct GroupedExpenseRows: View {
                 }
             }
         }
+        .clipShape(RoundedRectangle(cornerRadius: ReportStyle.cardRadius, style: .continuous))
         .reportCard()
     }
 }

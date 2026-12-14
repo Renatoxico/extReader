@@ -349,17 +349,7 @@ private struct CategoryShareRow: View {
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 12)
-        .background(
-            // A wash of the category color behind the icon, fading out to the right.
-            LinearGradient(
-                stops: [
-                    .init(color: color.opacity(isSelected ? 0.30 : 0.16), location: 0),
-                    .init(color: color.opacity(isSelected ? 0.10 : 0.04), location: 0.45),
-                    .init(color: .clear, location: 0.8)
-                ],
-                startPoint: .leading, endPoint: .trailing
-            )
-        )
+        .categoryWash(category, emphasized: isSelected)
         .contentShape(Rectangle())
         .onAppear {
             withAnimation(.spring(response: 0.9, dampingFraction: 0.85).delay(0.15)) { filled = true }

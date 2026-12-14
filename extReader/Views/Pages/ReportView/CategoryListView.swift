@@ -43,6 +43,7 @@ struct CategoryListView: View {
                             }
                         }
                     }
+                    .clipShape(RoundedRectangle(cornerRadius: ReportStyle.cardRadius, style: .continuous))
                     .reportCard(tint: Color.forCategory(category))
                 }
                 .padding(.horizontal, ReportStyle.screenPadding)

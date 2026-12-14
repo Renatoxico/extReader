@@ -44,6 +44,7 @@ struct ExpenseListItemView: View {
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 12)
+        .categoryWash(category)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
     }

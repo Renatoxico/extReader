@@ -218,3 +218,36 @@ extension View {
             .lineLimit(1)
     }
 }
+
+// MARK: - Category wash
+
+extension View {
+    /// A wash of the category color behind a row's icon, fading out to the right.
+    /// Rows without a real category get none.
+    func categoryWash(_ category: String?, emphasized: Bool = false) -> some View {
+        modifier(CategoryWash(category: category, emphasized: emphasized))
+    }
+}
+
+private struct CategoryWash: ViewModifier {
+    let category: String?
+    let emphasized: Bool
+
+    func body(content: Content) -> some View {
+        if let category, !category.isUncategorized {
+            let color = Color.forCategory(category)
+            content.background(
+                LinearGradient(
+                    stops: [
+                        .init(color: color.opacity(emphasized ? 0.30 : 0.16), location: 0),
+                        .init(color: color.opacity(emphasized ? 0.10 : 0.04), location: 0.45),
+                        .init(color: .clear, location: 0.8)
+                    ],
+                    startPoint: .leading, endPoint: .trailing
+                )
+            )
+        } else {
+            content
+        }
+    }
+}

@@ -206,12 +206,7 @@ struct SpendingOverTimeView: View {
                     }
                     .padding(.horizontal, 14)
                     .padding(.vertical, 11)
-                    .background(
-                        LinearGradient(stops: [.init(color: color.opacity(0.16), location: 0),
-                                               .init(color: color.opacity(0.04), location: 0.45),
-                                               .init(color: .clear, location: 0.8)],
-                                       startPoint: .leading, endPoint: .trailing)
-                    )
+                    .categoryWash(slice.category)
                     .accessibilityElement(children: .combine)
 
                     if index < ordered.count - 1 {

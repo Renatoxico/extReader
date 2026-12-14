@@ -48,6 +48,7 @@ struct GroupedExpenseListItemView: View {
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 12)
+        .categoryWash(expense.category)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
     }
