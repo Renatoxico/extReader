@@ -94,6 +94,7 @@ struct SpendingOverTimeView: View {
                 .foregroundStyle(.primary)
                 .lineLimit(1)
                 .contentTransition(.numericText())
+                .receiptUnderline(thickness: 3, visible: selectedPeriod == nil)
             Text(selectedPeriod.map { $0.count == 1 ? "1 despesa" : "\($0.count) despesas" }
                  ?? "Média de \(average.brl) por \(unit == .day ? "dia" : "semana")")
                 .font(.footnote)

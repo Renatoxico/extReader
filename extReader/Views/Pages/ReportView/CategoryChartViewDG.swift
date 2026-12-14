@@ -16,6 +16,7 @@ struct CategoryChartViewDG: View {
     let report: ExpenseResponse
 
     @State private var selected: String?
+    @State private var showingReceipt = false
 
     var body: some View {
         let categories = Self.categoryTotals(report.AllExpenses)
@@ -51,9 +52,34 @@ struct CategoryChartViewDG: View {
                             Divider().overlay(Color.white.opacity(0.04)).padding(.leading, 14 + ReportStyle.iconSize + 12)
                         }
                     }
+
+                    // Where the list ends and the total begins, as on a receipt.
+                    DashedRule()
+                        .padding(.horizontal, 14)
+                        .padding(.top, 6)
+                    HStack(alignment: .firstTextBaseline) {
+                        Text("Total")
+                            .font(.body.weight(.semibold))
+                        Spacer()
+                        Text(total.brl)
+                            .moneyStyle(.body.weight(.heavy))
+                            .receiptUnderline(thickness: 2)
+                    }
+                    .padding(.horizontal, 14)
+                    .padding(.top, 12)
+                    .padding(.bottom, 14)
+                    .accessibilityElement(children: .combine)
                 }
                 .clipShape(RoundedRectangle(cornerRadius: ReportStyle.cardRadius, style: .continuous))
                 .reportCard()
+
+                if !categories.isEmpty {
+                    Button { showingReceipt = true } label: {
+                        Label("Resumo para compartilhar", systemImage: "scroll")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(UploadButtonStyle(prominent: false))
+                }
             }
             .padding(.horizontal, ReportStyle.screenPadding)
             .padding(.top, 16)
@@ -61,6 +87,11 @@ struct CategoryChartViewDG: View {
             .padding(.bottom, 48)
         }
         .sensoryFeedback(.selection, trigger: selected)
+        .sheet(isPresented: $showingReceipt) {
+            ReceiptShareSheet(summary: ReceiptSummaryView(
+                categories: categories, total: total, count: count,
+                range: SpendingSeries(expenses: report.AllExpenses).rangeText))
+        }
     }
 
     /// The category a row is counted under: trimmed, with a missing or blank category
@@ -115,6 +146,8 @@ private struct CategorySpectrumCard: View {
                     .foregroundStyle(.primary)
                     .lineLimit(1)
                     .contentTransition(.numericText())
+                    // Underlined only while it shows the total, not a single category.
+                    .receiptUnderline(thickness: 3, visible: selectedItem == nil)
                 Text(caption)
                     .font(.footnote)
                     .foregroundStyle(.secondary)

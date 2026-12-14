@@ -14,9 +14,18 @@
     <key>SOMAI_API_BASE_URL</key>
 	<string>$(SOMAI_API_BASE_URL)</string>
 	<key>CFBundleDisplayName</key>
-	<string>Somai</string>
+	<string>Somaí</string>
 	<key>LSSupportsOpeningDocumentsInPlace</key>
 	<true/>
+	<key>UILaunchScreen</key>
+	<dict>
+		<key>UIColorName</key>
+		<string>LaunchBackground</string>
+		<key>UIImageName</key>
+		<string>LaunchLockup</string>
+		<key>UIImageRespectsSafeAreaInsets</key>
+		<true/>
+	</dict>
 	<key>UIRequiresFullScreen</key>
 	<true/>
 	<key>CFBundleDocumentTypes</key>
