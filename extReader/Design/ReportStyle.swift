@@ -42,20 +42,20 @@ extension String {
 
 // MARK: - Shared views
 
-/// Category icon as a small glossy tile: the category color as a vertical gradient,
-/// a white glyph and a light top highlight, so icons read like app icons rather than
-/// bare symbols. Fixed frame, so rows align no matter the symbol.
-struct CategoryIcon: View {
-    let category: String
+/// A small glossy tile: a color gradient, a symbol on top and a light top edge,
+/// so icons read like app icons rather than bare symbols.
+struct GlossyTile: View {
+    let symbol: String
+    let color: Color
     var size: CGFloat = ReportStyle.iconSize
+    var glyph: Color = .white
 
     var body: some View {
-        let color = Color.forCategory(category)
         let shape = RoundedRectangle(cornerRadius: size * 0.3, style: .continuous)
-        Image(systemName: .iconName(forCategory: category))
+        Image(systemName: symbol)
             .font(.system(size: size * 0.44, weight: .semibold))
             .symbolRenderingMode(.hierarchical)
-            .foregroundStyle(Color.categoryGlyph(category))
+            .foregroundStyle(glyph)
             .frame(width: size, height: size)
             .background(
                 shape.fill(LinearGradient(colors: [color.mix(with: .white, by: 0.18), color.mix(with: .black, by: 0.28)],
@@ -69,6 +69,17 @@ struct CategoryIcon: View {
             )
             .shadow(color: color.opacity(0.35), radius: size * 0.12, y: size * 0.06)
             .accessibilityHidden(true)
+    }
+}
+
+/// Category icon: a glossy tile in the category's color. Fixed frame, so rows align.
+struct CategoryIcon: View {
+    let category: String
+    var size: CGFloat = ReportStyle.iconSize
+
+    var body: some View {
+        GlossyTile(symbol: .iconName(forCategory: category), color: .forCategory(category),
+                   size: size, glyph: .categoryGlyph(category))
     }
 }
 

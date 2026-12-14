@@ -21,11 +21,7 @@ struct SelectedFilesView: View {
                 VStack(spacing: 0) {
                     ForEach(Array(selectedFiles.enumerated()), id: \.element) { index, fileURL in
                         HStack(spacing: 12) {
-                            Image(systemName: "doc.richtext.fill")
-                                .font(.system(size: 16, weight: .semibold))
-                                .foregroundStyle(.red)
-                                .frame(width: ReportStyle.iconSize, height: ReportStyle.iconSize)
-                                .background(Color.red.opacity(0.14), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+                            GlossyTile(symbol: "doc.richtext.fill", color: .red)
 
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(fileURL.lastPathComponent)
@@ -59,7 +55,7 @@ struct SelectedFilesView: View {
                         .padding(.vertical, 10)
 
                         if index < selectedFiles.count - 1 {
-                            Divider().padding(.leading, 14 + ReportStyle.iconSize + 12)
+                            Divider().overlay(Color.white.opacity(0.04)).padding(.leading, 14 + ReportStyle.iconSize + 12)
                         }
                     }
                 }

@@ -30,13 +30,13 @@ struct UploadExpenseView: View {
                     Image("logo")
                         .resizable()
                         .aspectRatio(contentMode: .fit)
-                        .frame(maxWidth: 220)
-                        .padding(.top, 24)
+                        .frame(maxWidth: 168)
+                        .padding(.top, 20)
                         .accessibilityLabel("Somai")
 
                     VStack(spacing: 6) {
                         Text("Comprovantes de Despesa")
-                            .font(.title2.weight(.bold))
+                            .font(.system(.title2, design: .rounded).weight(.bold))
                             .multilineTextAlignment(.center)
                         Text("Envie a fatura ou o extrato em PDF e veja para onde foi seu dinheiro.")
                             .font(.subheadline)
@@ -95,9 +95,12 @@ struct UploadExpenseView: View {
                     }
 
                     Label("Lemos só o arquivo. Nada de conexão com o seu banco.", systemImage: "lock.fill")
-                        .font(.caption)
+                        .font(.caption.weight(.medium))
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 9)
+                        .background(SomaiSurface(radius: 18))
                 }
                 .padding(.horizontal, 20)
                 .padding(.bottom, 24)
@@ -203,21 +206,32 @@ struct DocumentPicker: UIViewControllerRepresentable {
     }
 }
 
-/// Full-width button for the upload screen: filled brand green when prominent, quiet otherwise.
+/// Full-width button for the upload screen. Prominent: lit brand-green glass with a
+/// soft glow. Otherwise: the neutral glass card surface.
 struct UploadButtonStyle: ButtonStyle {
     var prominent: Bool
     @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
         configuration.label
             .font(.headline)
             .foregroundStyle(prominent ? Color.black : Color.primary)
-            .padding(.vertical, 15)
-            .background(
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .fill(prominent ? ReportStyle.brand : ReportStyle.chipBackground)
-            )
-            .opacity(isEnabled ? (configuration.isPressed ? 0.8 : 1) : 0.4)
+            .padding(.vertical, 16)
+            .background {
+                if prominent {
+                    shape
+                        .fill(LinearGradient(colors: [ReportStyle.brand.mix(with: .white, by: 0.22), ReportStyle.brand.mix(with: .black, by: 0.12)],
+                                             startPoint: .top, endPoint: .bottom))
+                        .overlay(shape.strokeBorder(
+                            LinearGradient(colors: [.white.opacity(0.55), .white.opacity(0.05)], startPoint: .top, endPoint: .bottom),
+                            lineWidth: 1))
+                        .shadow(color: ReportStyle.brand.opacity(isEnabled ? 0.35 : 0), radius: 16, y: 6)
+                } else {
+                    SomaiSurface(radius: 16)
+                }
+            }
+            .opacity(isEnabled ? (configuration.isPressed ? 0.85 : 1) : 0.4)
             .scaleEffect(configuration.isPressed ? 0.98 : 1)
             .animation(.snappy(duration: 0.15), value: configuration.isPressed)
     }
