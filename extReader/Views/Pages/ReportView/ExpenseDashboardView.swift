@@ -24,6 +24,16 @@ struct ExpenseDashboardView: View {
         report.SmartGroupExpenselist.sorted { $0.instances > $1.instances }.first
     }
 
+    /// The biggest real category (not "Sem categoria") and its share of all spending.
+    private var topCategory: (category: String, value: Double, share: Double)? {
+        let total = report.ExpensesByCategory.reduce(0) { $0 + $1.value }
+        guard total > 0,
+              let top = report.ExpensesByCategory
+                .filter({ !$0.category.isUncategorized })
+                .max(by: { $0.value < $1.value }) else { return nil }
+        return (top.category, top.value, top.value / total)
+    }
+
     var body: some View {
         guard let busyDay, let expensiveDay, let commonExpense,
               let biggestExpense = report.BiggestSingularExpense else {
@@ -47,6 +57,10 @@ struct ExpenseDashboardView: View {
 
         return AnyView(ScrollView {
             VStack(alignment: .leading, spacing: 24) {
+                if let top = topCategory {
+                    TopCategoryInsight(category: top.category, value: top.value, share: top.share)
+                }
+
                 VStack(alignment: .leading, spacing: 12) {
                     ReportSectionHeader(title: "Destaques do Extrato")
 
@@ -100,6 +114,50 @@ struct ExpenseDashboardView: View {
         })
     }
 
+}
+
+/// One plain sentence about where the money went, with a bar that fills on appear.
+private struct TopCategoryInsight: View {
+    let category: String
+    let value: Double
+    let share: Double
+    @State private var filled = false
+
+    var body: some View {
+        let color = Color.forCategory(category)
+        HStack(alignment: .top, spacing: 14) {
+            CategoryIcon(category: category, size: 44)
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Para onde foi a maior parte")
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(.secondary)
+                (Text(category.categoryShortName).foregroundColor(color)
+                 + Text(" levou \(share.formatted(.percent.precision(.fractionLength(0)))) dos seus gastos"))
+                    .font(.headline)
+                    .fixedSize(horizontal: false, vertical: true)
+                GeometryReader { geo in
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(ReportStyle.chipBackground)
+                        Capsule()
+                            .fill(color.gradient)
+                            .frame(width: max(6, geo.size.width * (filled ? share : 0)))
+                    }
+                }
+                .frame(height: 6)
+                Text(value.brl)
+                    .font(.footnote.weight(.semibold))
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .reportCard()
+        .onAppear {
+            withAnimation(.spring(response: 0.9, dampingFraction: 0.85).delay(0.15)) { filled = true }
+        }
+        .accessibilityElement(children: .combine)
+    }
 }
 
 #if DEBUG

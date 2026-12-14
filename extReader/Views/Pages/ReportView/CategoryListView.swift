@@ -36,10 +36,7 @@ struct CategoryListView: View {
                     // Expenses
                     VStack(spacing: 0) {
                         ForEach(Array(expenses.enumerated()), id: \.offset) { index, expense in
-                            NavigationLink(destination: ExpenseDetailView(expense: expense)) {
-                                ExpenseListItemView(expense: expense)
-                            }
-                            .buttonStyle(.plain)
+                            ExpenseRowLink(expense: expense)
 
                             if index < expenses.count - 1 {
                                 Divider().padding(.leading, 14 + ReportStyle.iconSize + 12)

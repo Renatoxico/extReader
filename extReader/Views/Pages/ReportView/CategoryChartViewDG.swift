@@ -206,6 +206,7 @@ struct CategoryChartViewDG: View {
                 )
                 .frame(height: 300)
                 .frame(maxWidth: .infinity)
+                .sensoryFeedback(.selection, trigger: selectedCategory?.category)
 
                 // Legend
                 LazyVGrid(columns: columns, alignment: .leading, spacing: 10) {

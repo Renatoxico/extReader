@@ -23,6 +23,9 @@ struct ExpenseReportViewTabs: View {
     @State private var showExportError = false
     @State private var addingExpense = false
     @State private var dismissedWarningSignature: String? = nil
+    @State private var showingQuality = false
+    @State private var showingReview = false
+    @State private var celebrating = false
 
     /// The edited copy of the report once it is loaded, otherwise the report as opened.
     private var current: ExpenseResponse {
@@ -35,46 +38,31 @@ struct ExpenseReportViewTabs: View {
         let busiestDay = report.NotableDays.sorted{$0.transactions > $1.transactions}.first
         let expensiveDay = report.NotableDays.sorted{$0.total > $1.total}.first
         let recurringExpense = report.SmartGroupExpenselist.sorted{$0.instances > $1.instances}.first
-        let warningSignature = uncategorizedWarningSignature(report)
-        let showWarning = !warningSignature.isEmpty && dismissedWarningSignature != warningSignature
+        let attention = attentionCounts(report)
+        let warningSignature = attentionSignature(report)
+        let showAttention = attention.total > 0 && dismissedWarningSignature != warningSignature
         ZStack {
             BackgroundView()
-            VStack(spacing: 0) {
-                if showWarning {
-                    HStack(spacing: 10) {
-                        Image(systemName: "exclamationmark.triangle.fill")
-                            .foregroundStyle(.orange)
-                        Text("Algumas despesas estão sem categoria.")
-                            .font(.subheadline.weight(.medium))
-                            .foregroundStyle(.primary)
-                            .fixedSize(horizontal: false, vertical: true)
-                        Spacer(minLength: 8)
-                        Button {
-                            withAnimation(.snappy) {
-                                dismissedWarningSignature = warningSignature
-                            }
-                        } label: {
-                            Image(systemName: "xmark")
-                                .font(.footnote.weight(.bold))
-                                .foregroundStyle(.secondary)
-                                .frame(width: 28, height: 28)
-                                .background(ReportStyle.chipBackground, in: Circle())
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel("Dispensar aviso")
+            VStack(spacing: 8) {
+                if let quality = state.quality, quality.isKnown, quality.reportId == report.sessionToken {
+                    Button { showingQuality = true } label: {
+                        TrustBadge(quality: quality)
                     }
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 10)
-                    .background(
-                        RoundedRectangle(cornerRadius: 14, style: .continuous)
-                            .fill(Color.orange.opacity(0.14))
-                    )
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 14, style: .continuous)
-                            .strokeBorder(Color.orange.opacity(0.3), lineWidth: 1)
+                    .buttonStyle(.plain)
+                    .padding(.horizontal, ReportStyle.screenPadding)
+                    .transition(.opacity.combined(with: .move(edge: .top)))
+                }
+
+                if showAttention {
+                    AttentionCard(
+                        uncategorized: attention.uncategorized,
+                        toReview: attention.toReview,
+                        onOpen: { showingReview = true },
+                        onDismiss: {
+                            withAnimation(.snappy) { dismissedWarningSignature = warningSignature }
+                        }
                     )
                     .padding(.horizontal, ReportStyle.screenPadding)
-                    .padding(.top, 8)
                     .transition(.move(edge: .top).combined(with: .opacity))
                 }
 
@@ -92,6 +80,8 @@ struct ExpenseReportViewTabs: View {
                 .indexViewStyle(.page(backgroundDisplayMode: .always))
                 .frame(maxWidth: .infinity)
             }
+            .padding(.top, 8)
+            .animation(.snappy, value: state.quality)
         }
         .navigationBarTitleDisplayMode(.inline)
         .overlay(alignment: .bottom) {
@@ -100,7 +90,35 @@ struct ExpenseReportViewTabs: View {
                     .padding()
                     .background(.ultraThinMaterial, in: Capsule())
                     .padding()
+            } else if celebrating {
+                CelebrationToast(text: "Tudo em ordem neste relatório")
+                    .padding(.bottom, 56)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
             }
+        }
+        .sensoryFeedback(.success, trigger: celebrating) { _, new in new }
+        .onChange(of: AttentionKey(token: report.sessionToken, count: attention.total)) { old, new in
+            // Celebrate only when the user cleared the last item, not when another report opens.
+            guard old.token == new.token, old.count > 0, new.count == 0 else { return }
+            withAnimation(.spring(response: 0.45, dampingFraction: 0.8)) { celebrating = true }
+            Task {
+                try? await Task.sleep(for: .seconds(2.2))
+                withAnimation(.easeOut(duration: 0.3)) { celebrating = false }
+            }
+        }
+        .sheet(isPresented: $showingQuality) {
+            if let quality = state.quality {
+                QualitySheet(quality: quality, reviewCount: attention.total) {
+                    // Let the sheet finish closing before pushing the list.
+                    Task {
+                        try? await Task.sleep(for: .milliseconds(350))
+                        showingReview = true
+                    }
+                }
+            }
+        }
+        .navigationDestination(isPresented: $showingReview) {
+            ReviewListView()
         }
         .toolbar {
             ToolbarItem(placement: .navigationBarTrailing) {
@@ -146,6 +164,9 @@ struct ExpenseReportViewTabs: View {
         .task(id: self.report.sessionToken) {
             await state.load(self.report)
         }
+        .task(id: self.report.sessionToken) {
+            await state.loadQuality(for: self.report.sessionToken)
+        }
     }
 
     private func exportCSV() async {
@@ -163,17 +184,26 @@ struct ExpenseReportViewTabs: View {
         }
     }
 
-    private func uncategorizedWarningSignature(_ report: ExpenseResponse) -> String {
-        let uncategorizedExpenses = report.AllExpenses.filter { expense in
-            expense.category?.isEmpty ?? true
-        }
-
-        guard !uncategorizedExpenses.isEmpty else { return "" }
-
-        return ([report.sessionToken] + uncategorizedExpenses.map {
-            "\($0.expenseName)|\($0.date)|\($0.value)"
-        }).joined(separator: "#")
+    private func attentionCounts(_ report: ExpenseResponse) -> (uncategorized: Int, toReview: Int, total: Int) {
+        let toReview = report.AllExpenses.filter { state.needsReview($0) }.count
+        // One category change fixes every row with the same name, so count names.
+        let uncategorized = Set(report.AllExpenses
+            .filter { ($0.category ?? "").isUncategorized && !state.needsReview($0) }
+            .map(\.expenseName)).count
+        return (uncategorized, toReview, uncategorized + toReview)
     }
+
+    /// Changes whenever the set of pending items changes, so a dismissed card returns for new items.
+    private func attentionSignature(_ report: ExpenseResponse) -> String {
+        let pending = report.AllExpenses.filter { ($0.category ?? "").isUncategorized || state.needsReview($0) }
+        guard !pending.isEmpty else { return "" }
+        return ([report.sessionToken] + pending.map { "\($0.id)|\($0.category ?? "")" }).joined(separator: "#")
+    }
+}
+
+private struct AttentionKey: Equatable {
+    let token: String
+    let count: Int
 }
 
 #if DEBUG

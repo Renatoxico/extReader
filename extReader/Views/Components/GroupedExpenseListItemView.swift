@@ -21,9 +21,9 @@ struct GroupedExpenseListItemView: View {
                     .font(.body.weight(.medium))
                     .foregroundStyle(.primary)
                     .lineLimit(1)
-                Text(expense.category.categoryShortName)
+                Text(expense.category.isUncategorized ? "Sem categoria – toque para classificar" : expense.category.categoryShortName)
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(expense.category.isUncategorized ? ReportStyle.brand : Color.secondary)
                     .lineLimit(1)
             }
 

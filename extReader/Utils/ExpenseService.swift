@@ -128,6 +128,26 @@ class ExpenseService {
         }
     }
 
+    /// Parser confidence for a report. Reports read before the new parser answer "UNKNOWN".
+    func fetchQuality(reportId: String) async throws -> ReportQuality {
+        let url = AppConfig.apiBaseURL
+            .appending(path: "v2")
+            .appending(path: "extract")
+            .appending(path: "summary")
+            .appending(path: reportId)
+            .appending(path: "quality")
+
+        var request = URLRequest(url: url)
+        request.timeoutInterval = 15
+        request.setValue(try await authHeader(), forHTTPHeaderField: "Authorization")
+
+        let (data, response) = try await URLSession.shared.data(for: request)
+        guard let httpResponse = response as? HTTPURLResponse, httpResponse.statusCode == 200 else {
+            throw NetworkError.invalidResponse
+        }
+        return try JSONDecoder().decode(ReportQuality.self, from: data)
+    }
+
     func processFiles(_ files: [URL]) async throws -> ExpenseResponse {
         let boundary = UUID().uuidString
         let baseURL = AppConfig.apiBaseURL
