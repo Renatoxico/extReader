@@ -69,6 +69,8 @@ struct ExpenseReportViewTabs: View {
                 TabView {
                     CategoryChartViewDG(report: report)
 
+                    SpendingOverTimeView(report: report)
+
                     if((busiestDay != nil) && (expensiveDay != nil) && (recurringExpense != nil))
                     {
                         ExpenseDashboardView(report: report)
