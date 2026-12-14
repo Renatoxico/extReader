@@ -7,25 +7,35 @@
 
 import SwiftUI
 
+/// Title block for the history tab, in the same type scale as the upload screen.
 struct HistoryHeaderView: View {
-    var body: some View {
-        HStack(alignment: .top) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text("Sua biblioteca")
-                    .font(.caption2.weight(.bold))
-                    .textCase(.uppercase)
-                    .foregroundColor(.green)
-                Text("Relatórios")
-                    .font(.title3.weight(.semibold))
-                    .foregroundColor(.primary)
-            }
+    var reportCount: Int = 0
 
-            Spacer()
+    private var subtitle: String {
+        switch reportCount {
+        case 0: return "Seus relatórios analisados ficam salvos aqui."
+        case 1: return "1 relatório · toque para abrir"
+        default: return "\(reportCount) relatórios · toque para abrir"
         }
-        .frame(maxWidth: .infinity)
-        .padding(.horizontal, 18)
-        .padding(.vertical, 20)
-        .background(Color(red: 17/255, green: 20/255, blue: 26/255))
-        .overlay(Divider().background(Color.white.opacity(0.06)), alignment: .bottom)
     }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Histórico")
+                .font(.title2.weight(.bold))
+                .foregroundStyle(.primary)
+            Text(subtitle)
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
+    }
+}
+
+#Preview {
+    HistoryHeaderView(reportCount: 3)
+        .padding()
+        .preferredColorScheme(.dark)
 }

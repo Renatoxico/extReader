@@ -22,78 +22,110 @@ struct ExpenseDetailView: View {
 
     var body: some View {
         ScrollView {
-            VStack(spacing: 20) {
-                let iconName: String = .iconName(forCategory:expense.category ?? "Outros / Transferências")
-                let catColor: Color = Color.forCategory(expense.category ?? "Outros / Transferências")
-                // Icon + Category
-                Image(systemName: iconName)
-                    .font(.system(size: 60))
-                    .foregroundColor(catColor)
-                    .padding(.top, 20)
-                    .shadow(color: catColor.opacity(0.25), radius: 8, y: 3)
+            VStack(spacing: 16) {
+                if state.needsReview(expense) {
+                    ReviewNotice { withAnimation(.snappy) { state.acknowledge(expense) } }
+                        .transition(.opacity.combined(with: .move(edge: .top)))
+                }
+                VStack(spacing: 20) {
+                    // Icon + Category
+                    CategoryIcon(category: expense.category ?? "", size: 72)
+                        .padding(.top, 12)
                 
-                VStack(alignment: .leading, spacing: 12) {
+                    VStack(alignment: .leading, spacing: 12) {
                     
-                    // Expense Name
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("Nome da Despesa")
-                            .font(.caption)
-                            .foregroundColor(.secondary)
-                        Text(expense.expenseName)
-                            .font(.title3)
-                            .fontWeight(.semibold)
-                    }
-                    
-                    // Category
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("Categoria")
-                            .font(.caption)
-                            .foregroundColor(.secondary)
-                        Text(expense.category ?? "Sem categoria")
-                            .font(.body)
-                    }
-                    
-                    Divider()
-                    
-                    // Value + Date
-                    HStack {
+                        // Expense Name
                         VStack(alignment: .leading, spacing: 4) {
-                            Text("Valor")
+                            Text("Nome da Despesa")
                                 .font(.caption)
                                 .foregroundColor(.secondary)
-                            Text(expense.value.brl)
+                            Text(expense.expenseName)
                                 .font(.title3)
-                                .fontWeight(.bold)
-                                .foregroundColor(.green)
+                                .fontWeight(.semibold)
                         }
-                        
-                        Spacer()
-                        
+                    
+                        // Category
                         VStack(alignment: .leading, spacing: 4) {
-                            Text("Data")
+                            Text("Categoria")
                                 .font(.caption)
                                 .foregroundColor(.secondary)
-                            Text(expense.date)
+                            Text((expense.category ?? "").categoryDisplayName)
                                 .font(.body)
                         }
+                    
+                        Divider()
+                    
+                        // Value + Date
+                        HStack {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text("Valor")
+                                    .font(.caption)
+                                    .foregroundColor(.secondary)
+                                Text(expense.value.brl)
+                                    .font(.system(.title2, design: .rounded).weight(.bold))
+                                    .monospacedDigit()
+                                    .foregroundStyle(.primary)
+                            }
+                        
+                            Spacer()
+                        
+                            VStack(alignment: .trailing, spacing: 4) {
+                                Text("Data")
+                                    .font(.caption)
+                                    .foregroundColor(.secondary)
+                                Text(expense.date)
+                                    .font(.body)
+                            }
+                        }
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding()
                 }
                 .padding()
+                .frame(maxWidth: .infinity)
+                .reportCard(tint: (expense.category ?? "").isUncategorized ? nil : Color.forCategory(expense.category ?? ""))
+                // Change category / delete (expense editing).
+                .modifier(NightExpenseActions(detail: detail, showButtons: true))
             }
-            .padding()
-            .background(
-                RoundedRectangle(cornerRadius: 16)
-                    .fill(Color(.secondarySystemBackground))
-                    .shadow(color: .black.opacity(0.1), radius: 5, x: 0, y: 3)
-            )
-            // Change category / delete (expense editing).
-            .modifier(NightExpenseActions(detail: detail, showButtons: true))
         }
         .padding()
         .navigationTitle("Detalhes")
         .navigationBarTitleDisplayMode(.inline)
     }
 
+}
+
+/// Shown on an expense the parser could not verify against the document.
+private struct ReviewNotice: View {
+    var onConfirm: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Label("Confira este valor", systemImage: "exclamationmark.circle.fill")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.orange)
+            Text("Não conseguimos confirmar este lançamento com o total do documento. Compare com o app do banco: se estiver errado, exclua e adicione o valor certo.")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            Button(action: onConfirm) {
+                Label("Está certo", systemImage: "checkmark")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(ReportStyle.brand)
+                    .padding(.horizontal, 12)
+                    .frame(height: 30)
+                    .background(ReportStyle.brand.opacity(0.14), in: Capsule())
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.orange.opacity(0.1), in: RoundedRectangle(cornerRadius: ReportStyle.cardRadius, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: ReportStyle.cardRadius, style: .continuous)
+                .strokeBorder(Color.orange.opacity(0.25), lineWidth: 1)
+        )
+    }
 }
 
 #Preview {

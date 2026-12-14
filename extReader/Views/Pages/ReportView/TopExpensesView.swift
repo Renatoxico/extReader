@@ -10,19 +10,28 @@ import SwiftUI
 struct TopExpensesView: View {
     let groupedList: [GroupedExpense]
     let allExpenses: [DetailedExpense]
-    
-    var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("Maiores Despesas")
-                .font(.title3.bold())
-                .foregroundColor(.primary)
-                .padding(.horizontal, 4)
-                .padding(.bottom, 10)
 
-            VStack(spacing: 0) {
-                ForEach(groupedList) { expense in
-                    let expenses = allExpenses.filter { $0.expenseName == expense.expenseName }
-                    
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            ReportSectionHeader(title: "Maiores Despesas")
+            GroupedExpenseRows(groupedList: groupedList, allExpenses: allExpenses)
+        }
+    }
+}
+
+/// Grouped expenses inside one card, separated by inset dividers.
+struct GroupedExpenseRows: View {
+    let groupedList: [GroupedExpense]
+    let allExpenses: [DetailedExpense]
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ForEach(Array(groupedList.enumerated()), id: \.element.id) { index, expense in
+                let expenses = allExpenses.filter { $0.expenseName.merchantKey == expense.expenseName.merchantKey }
+                if expense.category.isUncategorized, let editable = expenses.first {
+                    // The row says "toque para classificar": open the picker, not another list.
+                    ClassifyGroupButton(group: expense, expense: editable)
+                } else {
                     NavigationLink {
                         if expense.instances == 1, let single = expenses.first {
                             ExpenseDetailView(expense: single)
@@ -30,23 +39,36 @@ struct TopExpensesView: View {
                             CategoryListView(category: expense.expenseName, expenses: expenses, total: expense.total)
                         }
                     } label: {
-                        GroupedExpenseCard(expense: expense)
-                            .padding()
+                        GroupedExpenseListItemView(expense: expense)
                     }
-                    .foregroundColor(.primary)
+                    .buttonStyle(.plain)
                 }
-                .background(Color(.secondarySystemBackground))
-                .clipShape(RoundedRectangle(cornerRadius: 14))
-                .padding(.bottom)
+
+                if index < groupedList.count - 1 {
+                    Divider().padding(.leading, 14 + ReportStyle.iconSize + 12)
+                }
             }
-            .background(
-                RoundedRectangle(cornerRadius: 16)
-                    .fill(Color(.secondarySystemBackground))
-                    .shadow(color: .black.opacity(0.1), radius: 5, x: 0, y: 3)
-                    //.padding(.horizontal,8)
-            )
         }
-        .padding(.horizontal,8)
+        .clipShape(RoundedRectangle(cornerRadius: ReportStyle.cardRadius, style: .continuous))
+        .reportCard()
+    }
+}
+
+private struct ClassifyGroupButton: View {
+    let group: GroupedExpense
+    let expense: DetailedExpense
+    @EnvironmentObject private var state: ExpenseReportState
+    @State private var classifying = false
+
+    var body: some View {
+        Button { classifying = true } label: {
+            GroupedExpenseListItemView(expense: group)
+        }
+        .buttonStyle(.plain)
+        .disabled(state.isSaving)
+        .sheet(isPresented: $classifying) {
+            NightChangeCategoryView(expense: expense).environmentObject(state)
+        }
     }
 }
 

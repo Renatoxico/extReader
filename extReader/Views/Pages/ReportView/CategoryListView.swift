@@ -10,46 +10,56 @@ struct CategoryListView: View {
     let category: String
     let expenses: [DetailedExpense]
     let total: Double
-    
+
     var body: some View {
-        HStack{
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Total")
-                    .font(.subheadline)
-                    .foregroundColor(.secondary)
-                
-                Text(total.brl)
-                    .font(.title3)
-                    .fontWeight(.bold)
-                    .foregroundColor(.primary)
-                
-                Text("\(expenses.count) \(expenses.count == 1 ? "despesa" : "despesas")")
-                                    .font(.caption)
-                                    .foregroundColor(.secondary)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal)
-            .padding(.bottom, 4)
-            
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal)
-            ScrollView{
-                ForEach(expenses) { expense in
-                    NavigationLink (destination:ExpenseDetailView(expense: expense))
-                    {
-                        VStack{
-                            ExpenseListItemView(expense: expense)
-                            Divider()
+        ZStack {
+            BackgroundView()
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    // Total
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Total")
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(.secondary)
+                        Text(total.brl)
+                            .font(.system(size: 34, weight: .bold, design: .rounded))
+                            .monospacedDigit()
+                            .foregroundStyle(.primary)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.6)
+                        Text("\(expenses.count) \(expenses.count == 1 ? "despesa" : "despesas")")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+
+                    // Expenses
+                    VStack(spacing: 0) {
+                        ForEach(Array(expenses.enumerated()), id: \.offset) { index, expense in
+                            ExpenseRowLink(expense: expense)
+
+                            if index < expenses.count - 1 {
+                                Divider().padding(.leading, 14 + ReportStyle.iconSize + 12)
+                            }
                         }
                     }
+                    .clipShape(RoundedRectangle(cornerRadius: ReportStyle.cardRadius, style: .continuous))
+                    .reportCard(tint: Color.forCategory(category))
                 }
-            .navigationTitle(category)
+                .padding(.horizontal, ReportStyle.screenPadding)
+                .padding(.vertical, 16)
             }
+        }
+        .navigationTitle(category)
+        .navigationBarTitleDisplayMode(.inline)
     }
 }
 
 #Preview {
     let mocks: [DetailedExpense] = [.mock, .mock]
-    CategoryListView(category: "Outros", expenses: mocks, total: 100.00)
+    NavigationStack {
+        CategoryListView(category: "Outros", expenses: mocks, total: 100.00)
+    }
+    .environmentObject(ExpenseReportState())
+    .preferredColorScheme(.dark)
 }

@@ -7,44 +7,62 @@
 
 import SwiftUI
 
+/// One grouped expense row: icon, name and category on the left, total and count on the right.
 struct GroupedExpenseListItemView: View {
     let expense: GroupedExpense
-    
+    var showsChevron = true
+
     var body: some View {
-        let iconName: String = .iconName(forCategory:expense.category)
-        let catColor: Color = Color.forCategory(expense.category)
-        HStack {
-            Image(systemName: iconName)
-                .foregroundColor(catColor)
-                .font(.title2)
-                .background(
-                    Circle()
-                        .fill(catColor.opacity(0.15))
-                        .scaleEffect(1.8)
-                )
-                .padding(.trailing, 6)
-            
+        HStack(spacing: 12) {
+            CategoryIcon(category: expense.category)
+
             VStack(alignment: .leading, spacing: 2) {
-                Text("\(expense.expenseName)")
-                    .font(.body)
+                Text(expense.expenseName)
+                    .font(.body.weight(.medium))
+                    .foregroundStyle(.primary)
                     .lineLimit(1)
-                HStack{
-                    Text(expense.total.brl)
-                        .font(.caption)
-                        .foregroundColor(.green)
-                        .lineLimit(1)
-                    Spacer()
-                    
-                }
-                .padding(0.0)
-                
+                Text(expense.category.isUncategorized ? "Sem categoria – toque para classificar" : expense.category.categoryShortName)
+                    .font(.footnote)
+                    .foregroundStyle(expense.category.isUncategorized ? ReportStyle.brand : Color.secondary)
+                    .lineLimit(1)
             }
-            Text("\(expense.instances)x")
-                .font(.title2)
-                .foregroundColor(.secondary)
-                .lineLimit(1)
-                .padding(.trailing, 5)
+
+            Spacer(minLength: 8)
+
+            VStack(alignment: .trailing, spacing: 2) {
+                Text(expense.total.brl)
+                    .moneyStyle()
+                Text(expense.instances == 1 ? "1 compra" : "\(expense.instances) compras")
+                    .font(.footnote)
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+            .layoutPriority(1)
+
+            if showsChevron {
+                Image(systemName: "chevron.right")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(.tertiary)
+            }
         }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 12)
+        .categoryWash(expense.category)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
     }
 }
 
+#if DEBUG
+#Preview {
+    VStack(spacing: 0) {
+        GroupedExpenseListItemView(expense: GroupedExpense(expenseName: "Mercado Central", total: 248.90, instances: 2, category: "Supermercado"))
+        Divider().padding(.leading, 62)
+        GroupedExpenseListItemView(expense: GroupedExpense(expenseName: "PIX Enviado", total: 120, instances: 1, category: ""))
+    }
+    .reportCard()
+    .padding()
+    .preferredColorScheme(.dark)
+}
+#endif

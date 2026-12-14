@@ -12,6 +12,17 @@ typealias NightReportStore = ExpenseReportState
     private var originals: [Int: DetailedExpense] = [:]
     func expense(_ id: Int) -> DetailedExpense? { originals[id] }
     func count(named name: String) -> Int { report?.AllExpenses.filter { $0.expenseName == name }.count ?? 0 }
+    /// Every spelling in the report that is the same merchant as `name` (see `merchantKey`), `name` first.
+    func names(similarTo name: String) -> [String] {
+        let key = name.merchantKey
+        let others = Set(report?.AllExpenses.map(\.expenseName).filter { $0 != name && $0.merchantKey == key } ?? [])
+        return [name] + others.sorted()
+    }
+    /// Purchases in the report under any spelling of the merchant.
+    func count(similarTo name: String) -> Int {
+        let key = name.merchantKey
+        return report?.AllExpenses.filter { $0.expenseName.merchantKey == key }.count ?? 0
+    }
     func update(_ operation: (String) async throws -> ExpenseResponse) async throws {
         guard let report, !isSaving else { throw ExpenseService.NetworkError.serverError("Aguarde o relatório terminar de salvar.") }
         isSaving = true
@@ -24,6 +35,37 @@ typealias NightReportStore = ExpenseReportState
         if error is URLError { return "Não foi possível conectar. Verifique sua internet e tente novamente." }
         return "Não foi possível salvar. Confira sua conexão e sua sessão e tente novamente."
     }
+    // MARK: Parser confidence and items to review
+
+    @Published private(set) var quality: ReportQuality?
+    @Published private(set) var acknowledged: Set<Int64> = []
+    private var qualityReportID: String?
+
+    /// Loads the parser's confidence for a report. Failures are silent: the report simply shows no seal.
+    func loadQuality(for reportId: String) async {
+        if qualityReportID != reportId {
+            quality = nil
+            qualityReportID = reportId
+            acknowledged = ReviewAcknowledgements.load(reportId)
+        }
+        guard let loaded = try? await ExpenseService.shared.fetchQuality(reportId: reportId),
+              qualityReportID == reportId else { return }
+        quality = loaded
+    }
+
+    /// True when the parser could not verify this row and the user has not confirmed it yet.
+    func needsReview(_ expense: DetailedExpense) -> Bool {
+        guard let id = expense.expenseId, let quality else { return false }
+        return quality.reviewExpenseIds.contains(id) && !acknowledged.contains(id)
+    }
+
+    /// The user says the row is right: stop asking about it on this device.
+    func acknowledge(_ expense: DetailedExpense) {
+        guard let id = expense.expenseId, let reportId = qualityReportID else { return }
+        acknowledged.insert(id)
+        ReviewAcknowledgements.save(acknowledged, for: reportId)
+    }
+
     @Published var prepared: PreparedReport?
     @Published var month: YearMonth?
     @Published var path: [ReportRoute] = []

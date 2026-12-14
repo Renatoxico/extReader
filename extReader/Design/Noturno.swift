@@ -54,14 +54,7 @@ extension View {
 struct NightTile: View {
     let category: String
     @ScaledMetric(relativeTo: .body) private var size: CGFloat = 36
-    private var color: Color { .forCategory(category) }
-    var body: some View {
-        Image(systemName: .iconName(forCategory: category))
-            .font(.body.weight(.semibold)).foregroundStyle(color)
-            .frame(width: size, height: size)
-            .background(color.opacity(0.18), in: RoundedRectangle(cornerRadius: 11))
-            .accessibilityHidden(true)
-    }
+    var body: some View { CategoryIcon(category: category, size: size) }
 }
 struct NightStat: View {
     let label: String

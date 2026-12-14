@@ -23,7 +23,11 @@ struct ExpensesView: View {
     @State private var selectedCategory: String? = nil
 
     private var categories: [String] {
-        Array(Set(groupedList.map(\.category))).sorted()
+        // Alphabetical, with "Sem categoria" last.
+        Array(Set(groupedList.map(\.category))).sorted { a, b in
+            if a.isUncategorized != b.isUncategorized { return !a.isUncategorized }
+            return a.localizedCompare(b) == .orderedAscending
+        }
     }
 
     private var filteredAndSorted: [GroupedExpense] {
@@ -54,19 +58,17 @@ struct ExpensesView: View {
     }
 
     var body: some View {
+        let sorted = filteredAndSorted
+        let shownTotal = sorted.reduce(0) { $0 + $1.total }
+
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 // Header
-                HStack {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Todas Despesas")
-                            .font(.title3.bold())
-                            .foregroundColor(.primary)
-                        Text("\(groupedList.count) itens agrupados")
-                            .font(.caption)
-                            .foregroundColor(.secondary)
-                    }
-                    Spacer()
+                HStack(alignment: .center, spacing: 12) {
+                    ReportSectionHeader(
+                        title: "Todas Despesas",
+                        subtitle: "\(sorted.count) \(sorted.count == 1 ? "item" : "itens") · \(shownTotal.brl)"
+                    )
                     // Sort direction toggle
                     Button {
                         withAnimation(.snappy(duration: 0.2)) {
@@ -75,21 +77,23 @@ struct ExpensesView: View {
                     } label: {
                         Image(systemName: sortAscending ? "arrow.up" : "arrow.down")
                             .font(.subheadline.weight(.semibold))
-                            .foregroundColor(.secondary)
-                            .frame(width: 32, height: 32)
-                            .background(Color(.quaternarySystemFill))
-                            .clipShape(Circle())
+                            .foregroundStyle(.secondary)
+                            .frame(width: 36, height: 36)
+                            .background(ReportStyle.chipBackground, in: Circle())
                     }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(sortAscending ? "Ordem crescente" : "Ordem decrescente")
                 }
-                .padding(.horizontal, 4)
+                .padding(.horizontal, ReportStyle.screenPadding)
 
-                // Sort pills
+                // Sort pills (full width so chips scroll to the screen edge instead of being clipped)
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
                         ForEach(ExpenseSortOption.allCases, id: \.self) { option in
+                            let isSelected = sortOption == option
                             Button {
                                 withAnimation(.snappy(duration: 0.2)) {
-                                    if sortOption == option {
+                                    if isSelected {
                                         sortAscending.toggle()
                                     } else {
                                         sortOption = option
@@ -97,114 +101,85 @@ struct ExpensesView: View {
                                     }
                                 }
                             } label: {
-                                HStack(spacing: 4) {
-                                    Text(option.rawValue)
-                                        .font(.subheadline.weight(sortOption == option ? .semibold : .regular))
-                                    if sortOption == option {
-                                        Image(systemName: sortAscending ? "chevron.up" : "chevron.down")
-                                            .font(.caption2.weight(.bold))
-                                    }
-                                }
-                                .padding(.horizontal, 12)
-                                .padding(.vertical, 6)
-                                .background(
-                                    Capsule()
-                                        .fill(sortOption == option ? Color.accentColor.opacity(0.15) : Color(.quaternarySystemFill))
+                                FilterChip(
+                                    title: option.rawValue,
+                                    trailingIcon: isSelected ? (sortAscending ? "chevron.up" : "chevron.down") : nil,
+                                    isSelected: isSelected
                                 )
-                                .foregroundColor(sortOption == option ? .accentColor : .secondary)
                             }
+                            .buttonStyle(.plain)
                         }
                     }
-                    .padding(.horizontal, 4)
+                    .padding(.horizontal, ReportStyle.screenPadding)
                 }
 
                 // Category filter pills
                 if categories.count > 1 {
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 8) {
-                            // "All" pill
                             Button {
                                 withAnimation(.snappy(duration: 0.2)) {
                                     selectedCategory = nil
                                 }
                             } label: {
-                                Text("Todas")
-                                    .font(.caption.weight(selectedCategory == nil ? .semibold : .regular))
-                                    .padding(.horizontal, 10)
-                                    .padding(.vertical, 5)
-                                    .background(
-                                        Capsule()
-                                            .fill(selectedCategory == nil ? Color.accentColor.opacity(0.15) : Color(.quaternarySystemFill))
-                                    )
-                                    .foregroundColor(selectedCategory == nil ? .accentColor : .secondary)
+                                FilterChip(title: "Todas", isSelected: selectedCategory == nil)
                             }
+                            .buttonStyle(.plain)
 
                             ForEach(categories, id: \.self) { cat in
-                                let catColor = Color.forCategory(cat)
                                 Button {
                                     withAnimation(.snappy(duration: 0.2)) {
                                         selectedCategory = selectedCategory == cat ? nil : cat
                                     }
                                 } label: {
-                                    HStack(spacing: 4) {
-                                        Image(systemName: String.iconName(forCategory: cat))
-                                            .font(.caption2)
-                                        Text(cat)
-                                            .font(.caption)
-                                            .lineLimit(1)
-                                    }
-                                    .padding(.horizontal, 10)
-                                    .padding(.vertical, 5)
-                                    .background(
-                                        Capsule()
-                                            .fill(selectedCategory == cat ? catColor.opacity(0.15) : Color(.quaternarySystemFill))
+                                    FilterChip(
+                                        title: cat.categoryShortName,
+                                        icon: String.iconName(forCategory: cat),
+                                        isSelected: selectedCategory == cat,
+                                        tint: Color.forCategory(cat)
                                     )
-                                    .foregroundColor(selectedCategory == cat ? catColor : .secondary)
                                 }
+                                .buttonStyle(.plain)
+                                .accessibilityLabel(cat.categoryDisplayName)
                             }
                         }
-                        .padding(.horizontal, 4)
+                        .padding(.horizontal, ReportStyle.screenPadding)
                     }
                 }
 
                 // Expense list
-                let sorted = filteredAndSorted
-                if sorted.isEmpty {
-                    VStack(spacing: 12) {
-                        Image(systemName: "magnifyingglass")
-                            .font(.title)
-                            .foregroundColor(.secondary)
-                        Text("Nenhuma despesa encontrada")
-                            .font(.subheadline)
-                            .foregroundColor(.secondary)
-                    }
-                    .frame(maxWidth: .infinity)
-                    .padding(.top, 40)
-                } else {
-                    VStack(spacing: 0) {
-                        ForEach(sorted) { expense in
-                            let expenses = allExpenses.filter { $0.expenseName == expense.expenseName }
-
-                            NavigationLink {
-                                if expense.instances == 1, let single = expenses.first {
-                                    ExpenseDetailView(expense: single)
-                                } else {
-                                    CategoryListView(category: expense.expenseName, expenses: expenses, total: expense.total)
-                                }
-                            } label: {
-                                GroupedExpenseListItemView(expense: expense)
-                                    .padding()
-                            }
-                            .foregroundColor(.primary)
+                Group {
+                    if sorted.isEmpty {
+                        VStack(spacing: 12) {
+                            Image(systemName: "magnifyingglass")
+                                .font(.title)
+                                .foregroundStyle(.secondary)
+                            Text("Nenhuma despesa encontrada")
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
                         }
-                        .background(Color(.secondarySystemBackground))
-                        .clipShape(RoundedRectangle(cornerRadius: 14))
-                        .padding(.bottom)
+                        .frame(maxWidth: .infinity)
+                        .padding(.top, 40)
+                    } else {
+                        GroupedExpenseRows(groupedList: sorted, allExpenses: allExpenses)
                     }
                 }
+                .padding(.horizontal, ReportStyle.screenPadding)
+                .padding(.top, 4)
             }
-            .padding(.top)
+            .padding(.top, 16)
+            // Room for the page dots of the report TabView.
+            .padding(.bottom, 48)
         }
-        .padding(.horizontal, 8)
     }
 }
+
+#if DEBUG
+#Preview {
+    NavigationStack {
+        ExpensesView(groupedList: ExpenseResponse.preview.SmartGroupExpenselist, allExpenses: ExpenseResponse.preview.AllExpenses)
+    }
+    .environmentObject(ExpenseReportState())
+    .preferredColorScheme(.dark)
+}
+#endif

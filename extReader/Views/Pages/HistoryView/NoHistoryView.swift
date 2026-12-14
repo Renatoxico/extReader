@@ -6,27 +6,36 @@
 //
 import SwiftUI
 
+/// Empty state, matching the "no files" card on the upload screen.
 struct NoHistoryView: View {
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("01")
-                .font(.system(.title2, design: .monospaced).weight(.bold))
-                .foregroundColor(.green)
-            Text("Seus relatórios processados aparecerão aqui.")
-                .font(.subheadline)
-                .foregroundColor(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
+        VStack(spacing: 10) {
+            Image(systemName: "clock.fill")
+                .font(.system(size: 30, weight: .regular))
+                .foregroundStyle(.secondary)
+                .frame(width: 64, height: 64)
+                .background(Color.white.opacity(0.08), in: Circle())
+                .accessibilityHidden(true)
+
+            Text("Nenhum relatório ainda")
+                .font(.headline)
+                .foregroundStyle(.primary)
+
+            Text("Envie uma fatura ou extrato na aba Enviar e o relatório aparecerá aqui.")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(20)
-        .overlay(
-            RoundedRectangle(cornerRadius: 8)
-                .strokeBorder(Color.white.opacity(0.10), style: StrokeStyle(lineWidth: 1, dash: [5, 5]))
-        )
-        .padding(16)
+        .padding(.vertical, 28)
+        .padding(.horizontal, 20)
+        .frame(maxWidth: .infinity)
+        .background(SomaiSurface())
+        .accessibilityElement(children: .combine)
     }
 }
 
 #Preview {
     NoHistoryView()
+        .padding()
+        .preferredColorScheme(.dark)
 }

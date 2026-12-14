@@ -9,55 +9,63 @@ import SwiftUI
 
 struct SelectedFilesView: View {
     @Binding var selectedFiles: [URL]
+
     var body: some View {
         if !selectedFiles.isEmpty {
-            VStack(alignment: .leading, spacing: 12) {
-                Text("Arquivos Selecionados:")
-                    .font(.headline)
-                    .padding(.bottom, 5)
-                
-                ForEach(Array(selectedFiles.enumerated()), id: \.offset) { index, fileURL in
-                    HStack {
-                        // PDF Icon
-                        Image(systemName: "doc.fill")
-                            .foregroundColor(.red)
-                            .font(.title2)
-                        
-                        // File Name
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(fileURL.lastPathComponent)
-                                .font(.body)
-                                .lineLimit(1)
-                            
-                            Text(fileURL.path)
-                                .font(.caption)
-                                .foregroundColor(.secondary)
-                                .lineLimit(1)
+            VStack(alignment: .leading, spacing: 8) {
+                Text(selectedFiles.count == 1 ? "1 arquivo selecionado" : "\(selectedFiles.count) arquivos selecionados")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, 4)
+
+                VStack(spacing: 0) {
+                    ForEach(Array(selectedFiles.enumerated()), id: \.element) { index, fileURL in
+                        HStack(spacing: 12) {
+                            GlossyTile(symbol: "doc.richtext.fill", color: .red)
+
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(fileURL.lastPathComponent)
+                                    .font(.body.weight(.medium))
+                                    .lineLimit(1)
+                                    .truncationMode(.middle)
+                                if let size = Self.fileSize(fileURL) {
+                                    Text(size)
+                                        .font(.footnote)
+                                        .foregroundStyle(.secondary)
+                                }
+                            }
+
+                            Spacer(minLength: 8)
+
+                            Button {
+                                withAnimation(.snappy) {
+                                    selectedFiles.removeAll { $0 == fileURL }
+                                }
+                            } label: {
+                                Image(systemName: "xmark")
+                                    .font(.footnote.weight(.bold))
+                                    .foregroundStyle(.secondary)
+                                    .frame(width: 28, height: 28)
+                                    .background(ReportStyle.chipBackground, in: Circle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("Remover \(fileURL.lastPathComponent)")
                         }
-                        
-                        Spacer()
-                        
-                        // Remove Button
-                        Button(action: {
-                            selectedFiles.remove(at: index)
-                        }) {
-                            Image(systemName: "xmark.circle.fill")
-                                .foregroundColor(.red)
-                                .font(.title3)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 10)
+
+                        if index < selectedFiles.count - 1 {
+                            Divider().overlay(Color.white.opacity(0.04)).padding(.leading, 14 + ReportStyle.iconSize + 12)
                         }
                     }
-                    .padding()
-                    .background(
-                        RoundedRectangle(cornerRadius: 8)
-                            .fill(Color(.systemGray6))
-                    )
                 }
+                .reportCard()
             }
-            .padding()
-            .background(
-                RoundedRectangle(cornerRadius: 12)
-                    .stroke(Color.gray.opacity(0.3), lineWidth: 1)
-            )
-        } 
+        }
+    }
+
+    private static func fileSize(_ url: URL) -> String? {
+        guard let bytes = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize else { return nil }
+        return ByteCountFormatter.string(fromByteCount: Int64(bytes), countStyle: .file)
     }
 }

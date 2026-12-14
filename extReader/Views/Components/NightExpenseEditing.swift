@@ -97,13 +97,21 @@ struct NightChangeCategoryView: View {
         NightEditingSheet(title: "Alterar categoria", saving: state.isSaving, error: $error) {
             VStack(alignment: .leading, spacing: 18) {
                 Text(expense.expenseName).font(.title2.bold())
-                Text("A nova categoria será aplicada a todas as despesas com este nome neste relatório: \(state.count(named: expense.expenseName)) lançamentos, incluindo outros meses.")
+                let spellings = state.names(similarTo: expense.expenseName)
+                Text(spellings.count > 1
+                     ? "A nova categoria será aplicada a todas as despesas deste estabelecimento neste relatório: \(state.count(similarTo: expense.expenseName)) lançamentos com \(spellings.count) grafias do nome no extrato, incluindo outros meses."
+                     : "A nova categoria será aplicada a todas as despesas com este nome neste relatório: \(state.count(named: expense.expenseName)) lançamentos, incluindo outros meses.")
                     .font(.subheadline).foregroundStyle(Noturno.secondary)
                 NightCategoryChoices(selection: $category)
                 NightSaveButton(saving: state.isSaving, valid: ExpenseCategories.all.contains(category)) {
                     Task {
                         do {
-                            try await state.update { try await ExpenseService.shared.changeCategory(reportId: $0, expenseName: expense.expenseName, newCategory: category) }
+                            // One request per spelling: the API matches names exactly. Each
+                            // response is loaded as it arrives, so a failure part-way still
+                            // shows what was saved.
+                            for name in state.names(similarTo: expense.expenseName) {
+                                try await state.update { try await ExpenseService.shared.changeCategory(reportId: $0, expenseName: name, newCategory: category) }
+                            }
                             dismiss()
                         } catch { self.error = ExpenseReportState.message(for: error) }
                     }
