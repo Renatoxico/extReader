@@ -12,6 +12,17 @@ typealias NightReportStore = ExpenseReportState
     private var originals: [Int: DetailedExpense] = [:]
     func expense(_ id: Int) -> DetailedExpense? { originals[id] }
     func count(named name: String) -> Int { report?.AllExpenses.filter { $0.expenseName == name }.count ?? 0 }
+    /// Every spelling in the report that is the same merchant as `name` (see `merchantKey`), `name` first.
+    func names(similarTo name: String) -> [String] {
+        let key = name.merchantKey
+        let others = Set(report?.AllExpenses.map(\.expenseName).filter { $0 != name && $0.merchantKey == key } ?? [])
+        return [name] + others.sorted()
+    }
+    /// Purchases in the report under any spelling of the merchant.
+    func count(similarTo name: String) -> Int {
+        let key = name.merchantKey
+        return report?.AllExpenses.filter { $0.expenseName.merchantKey == key }.count ?? 0
+    }
     func update(_ operation: (String) async throws -> ExpenseResponse) async throws {
         guard let report, !isSaving else { throw ExpenseService.NetworkError.serverError("Aguarde o relatório terminar de salvar.") }
         isSaving = true

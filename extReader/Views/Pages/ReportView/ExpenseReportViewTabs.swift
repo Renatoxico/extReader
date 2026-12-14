@@ -76,7 +76,7 @@ struct ExpenseReportViewTabs: View {
                         ExpenseDashboardView(report: report)
                     }
 
-                    ExpensesView(groupedList: report.SmartGroupExpenselist, allExpenses: report.AllExpenses)
+                    ExpensesView(groupedList: GroupedExpense.mergedBySimilarName(report.SmartGroupExpenselist), allExpenses: report.AllExpenses)
                 }
                 .tabViewStyle(.page)
                 .indexViewStyle(.page(backgroundDisplayMode: .always))

@@ -346,3 +346,49 @@ private extension KeyedDecodingContainer {
         return try decode(Int.self, forKey: primary)
     }
 }
+
+// MARK: - Merchant names
+
+extension String {
+    /// A statement name reduced to what identifies the merchant, so variants of the same
+    /// place group together: "UBER UBER TRIP 123" and "UBER TRIP" both become "UBER TRIP".
+    /// Letters only, repeated words collapsed, cut after two meaningful words
+    /// (connectors such as "de" or "do" are kept but not counted: "Pão de Açúcar").
+    /// A name with no letters keys as itself, so it never merges with anything else.
+    var merchantKey: String {
+        let folded = uppercased().folding(options: .diacriticInsensitive, locale: Locale(identifier: "pt_BR"))
+        let connectors: Set<Substring> = ["DE", "DO", "DA", "DOS", "DAS", "E"]
+        var words: [Substring] = []
+        var meaningful = 0
+        for word in folded.split(whereSeparator: { !$0.isLetter }) where word.count > 1 && words.last != word {
+            words.append(word)
+            if !connectors.contains(word) { meaningful += 1 }
+            if meaningful == 2 { break }
+        }
+        while let last = words.last, connectors.contains(last) { words.removeLast() }
+        return words.isEmpty ? self : words.joined(separator: " ")
+    }
+}
+
+extension GroupedExpense {
+    /// Merges groups whose names are spellings of the same merchant (see `merchantKey`).
+    /// A merged group takes the spelling with the most purchases as its name, and the
+    /// category of the spelling with the most purchases.
+    static func mergedBySimilarName(_ groups: [GroupedExpense]) -> [GroupedExpense] {
+        var order: [String] = []
+        var buckets: [String: [GroupedExpense]] = [:]
+        for group in groups {
+            let key = group.expenseName.merchantKey
+            if buckets[key] == nil { order.append(key) }
+            buckets[key, default: []].append(group)
+        }
+        return order.compactMap { key in
+            guard let members = buckets[key], let lead = members.max(by: { $0.instances < $1.instances }) else { return nil }
+            guard members.count > 1 else { return lead }
+            return GroupedExpense(expenseName: lead.expenseName,
+                                  total: members.reduce(0) { $0 + $1.total },
+                                  instances: members.reduce(0) { $0 + $1.instances },
+                                  category: lead.category)
+        }
+    }
+}

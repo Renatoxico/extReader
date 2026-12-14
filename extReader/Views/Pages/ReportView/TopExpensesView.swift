@@ -27,7 +27,7 @@ struct GroupedExpenseRows: View {
     var body: some View {
         VStack(spacing: 0) {
             ForEach(Array(groupedList.enumerated()), id: \.element.id) { index, expense in
-                let expenses = allExpenses.filter { $0.expenseName == expense.expenseName }
+                let expenses = allExpenses.filter { $0.expenseName.merchantKey == expense.expenseName.merchantKey }
                 if expense.category.isUncategorized, let editable = expenses.first {
                     // The row says "toque para classificar": open the picker, not another list.
                     ClassifyGroupButton(group: expense, expense: editable)

@@ -15,7 +15,7 @@ struct ExpenseDashboardView: View {
 
     var body: some View {
         let insights = ReportInsights(expenses: report.AllExpenses)
-        let topExpenses = Array(report.SmartGroupExpenselist.sorted { $0.total > $1.total }.prefix(3))
+        let topExpenses = Array(GroupedExpense.mergedBySimilarName(report.SmartGroupExpenselist).sorted { $0.total > $1.total }.prefix(3))
 
         if insights.isEmpty {
             VStack(spacing: 16) {
@@ -163,7 +163,7 @@ struct ReportInsights {
         }
 
         // Places you return to: merchants with 2+ purchases, similar names merged.
-        let byMerchant: [String: [DetailedExpense]] = Dictionary(grouping: expenses) { Self.merchantKey($0.expenseName) }
+        let byMerchant: [String: [DetailedExpense]] = Dictionary(grouping: expenses) { $0.expenseName.merchantKey }
         var found: [Regular] = []
         for (key, rows) in byMerchant where !key.isEmpty && rows.count >= 2 {
             found.append(Self.regular(key: key, rows: rows))
@@ -187,24 +187,6 @@ struct ReportInsights {
         let total = rows.reduce(0.0) { $0 + $1.value }
         return Regular(name: key.capitalized(with: Locale(identifier: "pt_BR")), category: category,
                        visits: rows.count, total: total, expenses: rows)
-    }
-
-    /// A merchant name reduced to what identifies it, so card-statement variants of the
-    /// same place group together: "UBER UBER TRIP 123" and "UBER TRIP" both become "UBER TRIP".
-    /// Letters only, repeated words collapsed, cut after two meaningful words
-    /// (connectors such as "de" or "do" are kept but not counted: "Pão de Açúcar").
-    static func merchantKey(_ name: String) -> String {
-        let folded = name.uppercased().folding(options: .diacriticInsensitive, locale: Locale(identifier: "pt_BR"))
-        let connectors: Set<Substring> = ["DE", "DO", "DA", "DOS", "DAS", "E"]
-        var words: [Substring] = []
-        var meaningful = 0
-        for word in folded.split(whereSeparator: { !$0.isLetter }) where word.count > 1 && words.last != word {
-            words.append(word)
-            if !connectors.contains(word) { meaningful += 1 }
-            if meaningful == 2 { break }
-        }
-        while let last = words.last, connectors.contains(last) { words.removeLast() }
-        return words.joined(separator: " ")
     }
 
     static let weekdayNames = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"]
