@@ -97,6 +97,9 @@ struct ReportSummary: Decodable, Identifiable {
         return Self.createdAtFormatter.string(from: date)
     }
 
+    /// The report's creation date, when the API sent a parseable timestamp.
+    var createdDate: Date? { Self.parseDate(createdAt) }
+
     var formattedCount: String {
         countExpenses == 1 ? "1 transação" : "\(countExpenses) transações"
     }

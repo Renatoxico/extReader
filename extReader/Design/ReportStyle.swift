@@ -11,9 +11,10 @@ import SwiftUI
 enum ReportStyle {
     /// Brand green, used for actions and highlights (never for money spent).
     static let brand = Color(red: 16/255, green: 185/255, blue: 129/255)
-    static let cardBackground = Color(.secondarySystemGroupedBackground)
+    /// Deep green-tinted surface, so cards read as Somai rather than stock grey boxes.
+    static let cardBackground = Color(red: 14/255, green: 23/255, blue: 19/255)
     static let chipBackground = Color(.tertiarySystemFill)
-    static let cardRadius: CGFloat = 16
+    static let cardRadius: CGFloat = 20
     static let screenPadding: CGFloat = 16
     static let iconSize: CGFloat = 36
 }
@@ -113,12 +114,42 @@ struct FilterChip: View {
     }
 }
 
+/// The Somai card surface: green-tinted fill, a soft glow from the top-leading corner
+/// and a lit top edge that fades out, instead of a flat box with a uniform border.
+struct SomaiSurface: View {
+    var radius: CGFloat = ReportStyle.cardRadius
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+        shape
+            .fill(ReportStyle.cardBackground)
+            .overlay(
+                shape.fill(
+                    RadialGradient(
+                        colors: [ReportStyle.brand.opacity(0.10), .clear],
+                        center: .topLeading, startRadius: 0, endRadius: 260
+                    )
+                )
+            )
+            .overlay(
+                shape.strokeBorder(
+                    LinearGradient(
+                        colors: [Color.white.opacity(0.14), Color.white.opacity(0.03), .clear],
+                        startPoint: .top, endPoint: .bottom
+                    ),
+                    lineWidth: 1
+                )
+            )
+            .shadow(color: .black.opacity(0.35), radius: 14, y: 8)
+    }
+}
+
 extension View {
-    /// The single card container used on the report screens.
+    /// The single card container used across the app.
     func reportCard(padding: CGFloat = 0) -> some View {
         self
             .padding(padding)
-            .background(ReportStyle.cardBackground, in: RoundedRectangle(cornerRadius: ReportStyle.cardRadius, style: .continuous))
+            .background(SomaiSurface())
     }
 
     /// Money as shown in lists: tabular digits, never green.

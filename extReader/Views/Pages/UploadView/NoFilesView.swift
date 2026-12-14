@@ -28,13 +28,12 @@ struct NoFilesView: View {
         .padding(.vertical, 28)
         .padding(.horizontal, 20)
         .frame(maxWidth: .infinity)
-        .background(
-            RoundedRectangle(cornerRadius: ReportStyle.cardRadius, style: .continuous)
-                .fill(ReportStyle.cardBackground)
-        )
+        .background(SomaiSurface())
         .overlay(
-            RoundedRectangle(cornerRadius: ReportStyle.cardRadius, style: .continuous)
-                .strokeBorder(Color.white.opacity(0.12), style: StrokeStyle(lineWidth: 1, dash: [6, 5]))
+            // Dashed inner outline marks this as the place to drop files.
+            RoundedRectangle(cornerRadius: ReportStyle.cardRadius - 6, style: .continuous)
+                .strokeBorder(ReportStyle.brand.opacity(0.22), style: StrokeStyle(lineWidth: 1, dash: [6, 5]))
+                .padding(6)
         )
         .contentShape(Rectangle())
     }

@@ -9,34 +9,33 @@ import SwiftUI
 
 /// One report row, laid out like the file rows on the upload screen:
 /// icon tile, date and count on the left, total and chevron on the right.
+/// One report row: a calendar-style date tile, the total in the rounded money font,
+/// and the transaction count with the year underneath.
 struct HistoryItemView: View {
     let report: ReportSummary
     let isLoading: Bool
 
-    var body: some View {
-        HStack(spacing: 12) {
-            Image(systemName: "doc.text.fill")
-                .font(.system(size: 16, weight: .semibold))
-                .foregroundStyle(ReportStyle.brand)
-                .frame(width: ReportStyle.iconSize, height: ReportStyle.iconSize)
-                .background(ReportStyle.brand.opacity(0.14), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
-                .accessibilityHidden(true)
+    private var subtitle: String {
+        guard let date = report.createdDate else { return report.formattedCount }
+        return "\(report.formattedCount) · \(Noturno.date(date, "yyyy"))"
+    }
 
-            VStack(alignment: .leading, spacing: 2) {
-                Text(report.formattedCreatedAt)
-                    .font(.body.weight(.medium))
+    var body: some View {
+        HStack(spacing: 14) {
+            HistoryDateTile(date: report.createdDate)
+
+            VStack(alignment: .leading, spacing: 3) {
+                Text(report.formattedTotal)
+                    .moneyFont(18)
                     .foregroundStyle(.primary)
                     .lineLimit(1)
-                Text(report.formattedCount)
+                Text(subtitle)
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
             }
 
             Spacer(minLength: 8)
-
-            Text(report.formattedTotal)
-                .moneyStyle(.body.weight(.semibold))
 
             Group {
                 if isLoading {
@@ -55,7 +54,37 @@ struct HistoryItemView: View {
         .padding(.vertical, 12)
         .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(Rectangle())
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Relatório de \(report.formattedCreatedAt), \(report.formattedTotal), \(report.formattedCount)")
         .accessibilityHint(isLoading ? "Carregando" : "Abre o relatório")
+    }
+}
+
+/// Small calendar leaf: month on top in brand green, day number below.
+private struct HistoryDateTile: View {
+    let date: Date?
+    @ScaledMetric(relativeTo: .body) private var width: CGFloat = 46
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Text(date.map { Noturno.date($0, "MMM").uppercased() } ?? "—")
+                .font(.caption2.weight(.heavy))
+                .tracking(0.6)
+                .foregroundStyle(ReportStyle.brand)
+            Text(date.map { Noturno.date($0, "dd") } ?? "··")
+                .font(.system(.title3, design: .rounded).weight(.heavy))
+                .monospacedDigit()
+                .foregroundStyle(.primary)
+        }
+        .frame(width: width, height: width + 4)
+        .background(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .fill(ReportStyle.brand.opacity(0.12))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(ReportStyle.brand.opacity(0.25), lineWidth: 1)
+        )
+        .accessibilityHidden(true)
     }
 }

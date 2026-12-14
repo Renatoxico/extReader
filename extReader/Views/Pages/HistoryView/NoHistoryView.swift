@@ -29,14 +29,7 @@ struct NoHistoryView: View {
         .padding(.vertical, 28)
         .padding(.horizontal, 20)
         .frame(maxWidth: .infinity)
-        .background(
-            RoundedRectangle(cornerRadius: ReportStyle.cardRadius, style: .continuous)
-                .fill(ReportStyle.cardBackground)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: ReportStyle.cardRadius, style: .continuous)
-                .strokeBorder(Color.white.opacity(0.12), style: StrokeStyle(lineWidth: 1, dash: [6, 5]))
-        )
+        .background(SomaiSurface())
         .accessibilityElement(children: .combine)
     }
 }

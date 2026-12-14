@@ -51,7 +51,7 @@ struct StatCard: View {
         }
         .padding(14)
         .frame(maxWidth: .infinity, minHeight: 140, alignment: .topLeading)
-        .background(ReportStyle.cardBackground, in: RoundedRectangle(cornerRadius: ReportStyle.cardRadius, style: .continuous))
+        .background(SomaiSurface())
         .contentShape(RoundedRectangle(cornerRadius: ReportStyle.cardRadius, style: .continuous))
         .accessibilityElement(children: .combine)
     }

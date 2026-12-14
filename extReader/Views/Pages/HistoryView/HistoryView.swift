@@ -93,12 +93,12 @@ struct HistoryView: View {
                 .disabled(loadingReportId != nil)
 
                 if index < reports.count - 1 {
-                    Divider().padding(.leading, 14 + ReportStyle.iconSize + 12)
+                    Divider().overlay(Color.white.opacity(0.04)).padding(.leading, 14 + 46 + 14)
                 }
             }
         }
-        .reportCard()
         .clipShape(RoundedRectangle(cornerRadius: ReportStyle.cardRadius, style: .continuous))
+        .reportCard()
     }
 
     func loadReports() async {
