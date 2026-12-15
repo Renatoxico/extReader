@@ -73,7 +73,7 @@ struct ExpenseReportViewTabs: View {
 
                     if((busiestDay != nil) && (expensiveDay != nil) && (recurringExpense != nil))
                     {
-                        ExpenseDashboardView(report: report)
+                        ExpenseDashboardView(report: report, server: state.insights(for: report))
                     }
 
                     ExpensesView(groupedList: GroupedExpense.mergedBySimilarName(report.SmartGroupExpenselist), allExpenses: report.AllExpenses)
@@ -168,6 +168,9 @@ struct ExpenseReportViewTabs: View {
         }
         .task(id: self.report.sessionToken) {
             await state.loadQuality(for: self.report.sessionToken)
+        }
+        .task(id: self.report.sessionToken) {
+            await state.loadInsights(for: self.report.sessionToken)
         }
     }
 

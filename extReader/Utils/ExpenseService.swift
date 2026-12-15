@@ -148,6 +148,50 @@ class ExpenseService {
         return try JSONDecoder().decode(ReportQuality.self, from: data)
     }
 
+    /// The report's highlights, computed on the server. Older servers answer 404; callers fall back
+    /// to computing them on the device.
+    func fetchInsights(reportId: String) async throws -> ServerReportInsights {
+        let url = AppConfig.apiBaseURL
+            .appending(path: "v2")
+            .appending(path: "extract")
+            .appending(path: "summary")
+            .appending(path: reportId)
+            .appending(path: "insights")
+
+        var request = URLRequest(url: url)
+        request.timeoutInterval = 15
+        request.setValue(try await authHeader(), forHTTPHeaderField: "Authorization")
+
+        let (data, response) = try await URLSession.shared.data(for: request)
+        guard let httpResponse = response as? HTTPURLResponse, httpResponse.statusCode == 200 else {
+            throw NetworkError.invalidResponse
+        }
+        return try JSONDecoder().decode(ServerReportInsights.self, from: data)
+    }
+
+    /// "Está certo": the user checked a row the parser could not verify. Stored on the server so the
+    /// web and other devices stop asking too. Answers the report's updated quality.
+    func setReviewAcknowledged(reportId: String, expenseId: Int64, acknowledged: Bool) async throws -> ReportQuality {
+        let url = AppConfig.apiBaseURL
+            .appending(path: "v2")
+            .appending(path: "reports")
+            .appending(path: reportId)
+            .appending(path: "expenses")
+            .appending(path: String(expenseId))
+            .appending(path: "review-ack")
+
+        var request = URLRequest(url: url)
+        request.httpMethod = acknowledged ? "POST" : "DELETE"
+        request.timeoutInterval = 15
+        request.setValue(try await authHeader(), forHTTPHeaderField: "Authorization")
+
+        let (data, response) = try await URLSession.shared.data(for: request)
+        guard let httpResponse = response as? HTTPURLResponse, httpResponse.statusCode == 200 else {
+            throw NetworkError.invalidResponse
+        }
+        return try JSONDecoder().decode(ReportQuality.self, from: data)
+    }
+
     func processFiles(_ files: [URL]) async throws -> ExpenseResponse {
         let boundary = UUID().uuidString
         let baseURL = AppConfig.apiBaseURL

@@ -7,14 +7,17 @@
 
 import SwiftUI
 
-/// The highlights page: a few plain-language insights computed from the expenses
-/// themselves (category share, weekly rhythm, small purchases, the places you return to,
+/// The highlights page: a few plain-language insights (from the server when it has them,
+/// otherwise computed from the expenses) (category share, weekly rhythm, small purchases, the places you return to,
 /// records), then the biggest expenses.
 struct ExpenseDashboardView: View {
     let report: ExpenseResponse
+    /// Highlights from the server, when available and up to date; otherwise computed here.
+    var server: ServerReportInsights? = nil
 
     var body: some View {
-        let insights = ReportInsights(expenses: report.AllExpenses)
+        let insights = server.map { ReportInsights(server: $0, expenses: report.AllExpenses) }
+            ?? ReportInsights(expenses: report.AllExpenses)
         let topExpenses = Array(GroupedExpense.mergedBySimilarName(report.SmartGroupExpenselist).sorted { $0.total > $1.total }.prefix(3))
 
         if insights.isEmpty {

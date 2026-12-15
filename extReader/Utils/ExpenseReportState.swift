@@ -29,6 +29,10 @@ typealias NightReportStore = ExpenseReportState
         defer { isSaving = false }
         let updated = try await operation(report.sessionToken)
         await load(updated)
+        // Edits change the highlights and can clear rows to review: refresh both in the background.
+        let reportId = report.sessionToken
+        Task { await loadInsights(for: reportId) }
+        Task { await loadQuality(for: reportId) }
     }
     static func message(for error: Error) -> String {
         if case ExpenseService.NetworkError.serverError(let message) = error { return message }
@@ -51,6 +55,11 @@ typealias NightReportStore = ExpenseReportState
         guard let loaded = try? await ExpenseService.shared.fetchQuality(reportId: reportId),
               qualityReportID == reportId else { return }
         quality = loaded
+        // Rows confirmed on this device before the server stored it: send them once.
+        let pending = acknowledged.intersection(loaded.reviewExpenseIds)
+        for id in pending {
+            _ = try? await ExpenseService.shared.setReviewAcknowledged(reportId: reportId, expenseId: id, acknowledged: true)
+        }
     }
 
     /// True when the parser could not verify this row and the user has not confirmed it yet.
@@ -59,11 +68,40 @@ typealias NightReportStore = ExpenseReportState
         return quality.reviewExpenseIds.contains(id) && !acknowledged.contains(id)
     }
 
-    /// The user says the row is right: stop asking about it on this device.
+    /// The user says the row is right. Hidden at once; saved on the server so the web and other
+    /// devices stop asking too. Also kept on this device, which covers servers without the endpoint.
     func acknowledge(_ expense: DetailedExpense) {
         guard let id = expense.expenseId, let reportId = qualityReportID else { return }
         acknowledged.insert(id)
         ReviewAcknowledgements.save(acknowledged, for: reportId)
+        Task {
+            guard let updated = try? await ExpenseService.shared.setReviewAcknowledged(
+                reportId: reportId, expenseId: id, acknowledged: true),
+                  qualityReportID == reportId else { return }
+            quality = updated
+        }
+    }
+
+    // MARK: Highlights
+
+    @Published private(set) var serverInsights: ServerReportInsights?
+    private var insightsReportID: String?
+
+    /// Loads the server's highlights. Failures are silent: the page computes them on the device.
+    func loadInsights(for reportId: String) async {
+        if insightsReportID != reportId {
+            serverInsights = nil
+            insightsReportID = reportId
+        }
+        guard let loaded = try? await ExpenseService.shared.fetchInsights(reportId: reportId),
+              insightsReportID == reportId else { return }
+        serverInsights = loaded
+    }
+
+    /// The server's highlights when they match the rows on screen, otherwise nil.
+    func insights(for report: ExpenseResponse) -> ServerReportInsights? {
+        guard let serverInsights, serverInsights.matches(report) else { return nil }
+        return serverInsights
     }
 
     @Published var prepared: PreparedReport?
